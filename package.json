@@ -245,6 +245,7 @@
     "minimatch@>=7.0.0 <11.0.8": "^11.0.8",
     "katex": "$katex",
     "@mapbox/node-pre-gyp": "^2.0.3",
+    "tar": "^8.2.1",
     "yarle-evernote-to-md": {
       "moment": "^2.31.0",
       "fast-xml-parser": "^5.12.0",
@@ -255,8 +256,7 @@
       }
     },
     "app-builder-lib": {
-      "semver": "^7.8.6",
-      "tar": "^8.2.1"
+      "semver": "^7.8.6"
     },
     "electron-updater": {
       "semver": "^7.8.6"
