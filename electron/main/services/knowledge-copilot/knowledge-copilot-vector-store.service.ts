@@ -1,6 +1,8 @@
 import * as lancedb from '@lancedb/lancedb';
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import { loggerService } from '../log/logger.service.js';
 import { getErrorMessage } from '../error.service.js';
 
@@ -22,6 +24,7 @@ interface SearchChunkResult extends Record<string, unknown> {
 }
 
 interface VectorStoreStats {
+  pendingRebuild?: boolean;
   totalChunks: number;
   isInitialized: boolean;
   tableName?: string;
@@ -46,7 +49,17 @@ function hasToArray(value: unknown): value is { toArray(): unknown[] } {
   return typeof value === 'object' && value !== null && 'toArray' in value && typeof value.toArray === 'function';
 }
 
+const primary = 'knowledge_copilot_chunks';
+const alternate = 'knowledge_copilot_chunks_next';
+const stateSchema = z.object({
+  active: z.enum([primary, alternate]),
+  pending: z.string().optional(),
+});
+
 export class VectorStoreService {
+  private statePath = '';
+  private pending?: string;
+  private rebuild?: { id: string; table: LanceDbTable | null; ids: Set<string> };
   private db: LanceDbConnection | null;
   private table: LanceDbTable | null;
   private tableName: string;
@@ -56,7 +69,7 @@ export class VectorStoreService {
   constructor() {
     this.db = null;
     this.table = null;
-    this.tableName = 'knowledge_copilot_chunks';
+    this.tableName = primary;
     this.isInitialized = false;
     this.mutationQueue = Promise.resolve();
   }
@@ -83,6 +96,12 @@ export class VectorStoreService {
       logger.debug(`Initializing LanceDB at: ${dbPath}`);
 
       this.db = await lancedb.connect(dbPath);
+      this.statePath = path.join(dbPath, 'knowledge-index.json');
+      if ((await fs.readdir(dbPath)).includes('knowledge-index.json')) {
+        const state = stateSchema.parse(JSON.parse(await fs.readFile(this.statePath, 'utf8')));
+        this.tableName = state.active;
+        this.pending = state.pending;
+      }
 
       const tables = await this.db.tableNames();
       this.table = tables.includes(this.tableName) ? await this.db.openTable(this.tableName) : null;
@@ -95,12 +114,74 @@ export class VectorStoreService {
     }
   }
 
+  private get stagingName(): string {
+    return this.tableName === primary ? alternate : primary;
+  }
+
+  private async saveState(active: string, pending?: string): Promise<void> {
+    const temp = this.statePath + '.tmp';
+    await fs.writeFile(temp, JSON.stringify({ active, pending }), 'utf8');
+    await fs.rename(temp, this.statePath);
+    this.pending = pending;
+  }
+
+  async beginRebuild(signatures: Record<string, string>): Promise<{ id: string; counts: Record<string, number> }> {
+    return this.enqueueMutation(async () => {
+      if (!this.db) throw new Error('Vector store not initialized');
+      const entries = Object.keys(signatures).sort().map(key => [key, signatures[key]]);
+      const key = createHash('sha256').update(JSON.stringify(entries)).digest('hex');
+      const exists = (await this.db.tableNames()).includes(this.stagingName);
+      const resume = exists && this.pending === key;
+      this.rebuild = undefined;
+      if (this.pending !== key) {
+        if (exists) await this.db.dropTable(this.stagingName);
+        await this.saveState(this.tableName, key);
+      }
+      const table = resume ? await this.db.openTable(this.stagingName) : null;
+      const counts: Record<string, number> = Object.create(null);
+      if (table) {
+        for (const row of await table.query().select(['noteId']).toArray()) {
+          const id = String(row.noteId);
+          counts[id] = (counts[id] ?? 0) + 1;
+        }
+      }
+      const id = randomUUID();
+      this.rebuild = { id, table, ids: new Set(Object.keys(signatures)) };
+      return { id, counts };
+    });
+  }
+
+  async commitRebuild(id: string, expected: number): Promise<void> {
+    await this.enqueueMutation(async () => {
+      const stage = this.rebuild;
+      if (!stage || stage.id !== id || !this.db) throw new Error('Outdated rebuild');
+      const rows = stage.table ? await stage.table.query().select(['noteId']).toArray() : [];
+      const ids = new Set(rows.map(row => String(row.noteId)));
+      if (rows.length !== expected || ids.size !== stage.ids.size || [...ids].some(key => !stage.ids.has(key))) {
+        throw new Error('Incomplete index rebuild');
+      }
+      const previous = this.table ? this.tableName : null;
+      const target = this.stagingName;
+      await this.saveState(target);
+      this.tableName = target;
+      this.table = stage.table;
+      this.rebuild = undefined;
+      if (previous) {
+        try {
+          await this.db.dropTable(previous);
+        } catch (error) {
+          logger.warn(`Failed to remove previous index: ${getErrorMessage(error)}`);
+        }
+      }
+    });
+  }
+
   /**
    * Add or update chunks for a note
    * @param {Array<Object>} chunks - Array of chunk objects
    * @returns {Promise<void>}
    */
-  async addChunks(chunks: VectorChunk[]): Promise<void> {
+  async addChunks(chunks: VectorChunk[], rebuildId?: string): Promise<void> {
     if (!chunks || chunks.length === 0) {
       return;
     }
@@ -121,6 +202,14 @@ export class VectorStoreService {
           throw new Error('Vector store database is not available');
         }
 
+        if (rebuildId) {
+          const stage = this.rebuild;
+          if (!stage || stage.id !== rebuildId || !stage.ids.has(noteId)) throw new Error('Outdated rebuild');
+          if (stage.table) await stage.table.add(chunks);
+          else stage.table = await this.db.createTable(this.stagingName, chunks);
+          return;
+        }
+        this.rebuild = undefined;
         if (!this.table) {
           this.table = await this.db.createTable(this.tableName, chunks);
           logger.debug(`Created new table: ${this.tableName}`);
@@ -226,6 +315,7 @@ export class VectorStoreService {
    */
   async deleteByNoteId(noteId: string): Promise<void> {
     await this.enqueueMutation(async () => {
+      this.rebuild = undefined;
       if (!this.isInitialized || !this.table) {
         logger.warn('No table available for deletion');
         return;
@@ -248,6 +338,7 @@ export class VectorStoreService {
   async getStats(): Promise<VectorStoreStats> {
     if (!this.isInitialized || !this.table) {
       return {
+        pendingRebuild: Boolean(this.pending),
         totalChunks: 0,
         isInitialized: false,
       };
@@ -258,6 +349,7 @@ export class VectorStoreService {
 
       return {
         totalChunks: count,
+        pendingRebuild: Boolean(this.pending),
         isInitialized: true,
         tableName: this.tableName,
       };
@@ -283,8 +375,10 @@ export class VectorStoreService {
 
       try {
         const tableNames = await this.db.tableNames();
-        if (tableNames.includes(this.tableName)) {
-          await this.db.dropTable(this.tableName);
+        this.rebuild = undefined;
+        await this.saveState(this.tableName);
+        for (const name of [this.stagingName, this.tableName]) {
+          if (tableNames.includes(name)) await this.db.dropTable(name);
         }
         this.table = null;
         logger.debug('Data cleared');

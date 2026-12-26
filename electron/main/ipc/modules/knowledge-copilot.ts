@@ -22,7 +22,13 @@ const activeTaskRequests = new Map<string, ActiveQuestionRequest>();
 
 const InitializeSchema = z.object({}).optional();
 
+const RebuildSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('begin'), signatures: z.record(z.string().min(1), z.string().min(1)) }),
+  z.object({ action: z.literal('commit'), id: z.string().uuid(), expected: z.number().int().nonnegative() }),
+]);
+
 const IndexNoteSchema = z.object({
+  rebuildId: z.string().uuid().optional(),
   noteId: z.string().min(1),
   noteTitle: z.string().min(1),
   content: z.string(),
@@ -318,10 +324,15 @@ export function registerKnowledgeCopilotHandlers(): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.KNOWLEDGE_COPILOT_REBUILD_INDEX, async () => {
+  ipcMain.handle(IPC_CHANNELS.KNOWLEDGE_COPILOT_REBUILD_INDEX, async (_event, request) => {
     try {
+      const command = RebuildSchema.optional().parse(request);
       await initializeKnowledgeCopilotIndex();
-      await knowledgeCopilotIndexService.clear();
+      if (command?.action === 'begin') {
+        return { success: true, ...await knowledgeCopilotIndexService.beginRebuild(command.signatures) };
+      }
+      if (command) await knowledgeCopilotIndexService.commitRebuild(command.id, command.expected);
+      else await knowledgeCopilotIndexService.clear();
       return { success: true };
     } catch (error) {
       const message = getErrorMessage(error);

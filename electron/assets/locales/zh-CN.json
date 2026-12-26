@@ -458,7 +458,7 @@
   "menu.window.minimize": "最小化",
   "message.confirm.changeEmbeddingModel": "切换知识库模型会使当前知识库索引失效，并触发重新构建，过程可能耗时较长。是否继续？",
   "message.confirm.knowledgeCopilotChunkRebuild": "修改文本分块大小或分块重叠后，需要重新构建知识库索引才会生效。是否现在完全重建？",
-  "message.confirm.knowledgeCopilotRebuildMode": "请选择重建方式：\n快速重建：增量更新索引，仅更新变更内容，速度较快\n完全重建：清空并重新构建全部索引，适用于数据异常或全量刷新，耗时较长",
+  "message.confirm.knowledgeCopilotRebuildMode": "请选择重建方式：\n快速重建：更新变更内容，重试上次失败的笔记。\n完全重建：新索引通过校验后再替换旧索引。\n如有未完成的全量重建，两种方式都会在笔记和索引配置未变时继续上次进度。",
   "message.error.indexNotesNotFound": "没有找到可索引的笔记",
   "message.error.knowledgeCopilotNotConfigured": "知识库未配置完整，请先配置嵌入模型",
   "message.failed.testConnectionFailed": "服务连通性测试失败",

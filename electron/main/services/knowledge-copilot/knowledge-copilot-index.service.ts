@@ -3,10 +3,99 @@ import { getErrorMessage } from '../error.service.js';
 import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters';
 import { Document } from '@langchain/core/documents';
 import { createProviderEmbeddings, createProviderReranker } from '../ai-provider.service.js';
-import { SnaptiumLanceVectorStore } from './snaptium-lance-vector-store.js';
+import type { DocumentInterface } from '@langchain/core/documents';
+import type { EmbeddingsInterface } from '@langchain/core/embeddings';
+import { VectorStore } from '@langchain/core/vectorstores';
+import { VectorStoreService } from './knowledge-copilot-vector-store.service.js';
 import type { AiProvider } from '../../../shared/ai-provider.constants.js';
 
 const logger = loggerService.createLogger('Main:KnowledgeCopilotIndexService');
+
+interface SnaptiumVectorFilter {
+  noteId?: string;
+  threshold?: number;
+}
+
+function textMetadata(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function numericMetadata(value: unknown): number {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
+/** Adapts LangChain documents and queries to the workspace vector storage service. */
+class SnaptiumLanceVectorStore extends VectorStore {
+  declare FilterType: SnaptiumVectorFilter;
+  lc_namespace = ['snaptium', 'knowledge_copilot', 'vectorstores'];
+
+  constructor(embeddings: EmbeddingsInterface, readonly storage = new VectorStoreService()) {
+    super(embeddings, {});
+  }
+
+  _vectorstoreType(): string {
+    return 'snaptium-lance';
+  }
+
+  async initialize(workspaceRoot: string): Promise<void> {
+    await this.storage.initialize(workspaceRoot);
+  }
+
+  async addDocuments(documents: DocumentInterface[]): Promise<string[]> {
+    const vectors = await this.embeddings.embedDocuments(documents.map((document) => document.pageContent));
+    return await this.addVectors(vectors, documents);
+  }
+
+  async addVectors(vectors: number[][], documents: DocumentInterface[]): Promise<string[]> {
+    const now = Date.now();
+    const ids = documents.map((document, index) => document.id || textMetadata(document.metadata.id) || `chunk-${now}-${index}`);
+    await this.storage.addChunks(documents.map((document, index) => ({
+      id: ids[index],
+      noteId: textMetadata(document.metadata.noteId),
+      noteTitle: textMetadata(document.metadata.noteTitle),
+      content: document.pageContent,
+      startPos: numericMetadata(document.metadata.startPos),
+      endPos: numericMetadata(document.metadata.endPos),
+      vector: vectors[index],
+      createdAt: now,
+      updatedAt: now,
+    })), textMetadata(documents[0]?.metadata.rebuildId) || undefined);
+    return ids;
+  }
+
+  async delete(params: Record<string, unknown> = {}): Promise<void> {
+    const noteId = textMetadata(params.noteId);
+    if (noteId) {
+      await this.storage.deleteByNoteId(noteId);
+      return;
+    }
+    if (params.all === true) await this.storage.clear();
+  }
+
+  async similaritySearchVectorWithScore(
+    query: number[],
+    k: number,
+    filter?: SnaptiumVectorFilter,
+  ): Promise<Array<[DocumentInterface, number]>> {
+    const results = await this.storage.search(query, k, filter?.threshold ?? 0);
+    return results
+      .filter((result) => !filter?.noteId || result.noteId === filter.noteId)
+      .map((result) => [
+        new Document({
+          id: result.id,
+          pageContent: textMetadata(result.content),
+          metadata: {
+            noteId: textMetadata(result.noteId),
+            noteTitle: textMetadata(result.noteTitle),
+            startPos: numericMetadata(result.startPos),
+            endPos: numericMetadata(result.endPos),
+          },
+        }),
+        Number(result.score),
+      ]);
+  }
+}
 
 interface EmbeddingConfig {
   provider: AiProvider;
@@ -17,6 +106,7 @@ interface EmbeddingConfig {
 }
 
 interface IndexNoteParams {
+  rebuildId?: string;
   noteId: string;
   noteTitle: string;
   content: string;
@@ -128,6 +218,14 @@ class KnowledgeCopilotIndexService {
     }
   }
 
+  beginRebuild(signatures: Record<string, string>): Promise<{ id: string; counts: Record<string, number> }> {
+    return this.storage.beginRebuild(signatures);
+  }
+
+  commitRebuild(id: string, expected: number): Promise<void> {
+    return this.storage.commitRebuild(id, expected);
+  }
+
   /**
    * Index a single note (Batch-Atomic for performance)
    * Chunks content, generates embeddings, and stores in vector DB in one turn.
@@ -142,7 +240,7 @@ class KnowledgeCopilotIndexService {
 
     try {
       if (!content || content.trim().length === 0) {
-        await this.storage.deleteByNoteId(noteId);
+        if (!params.rebuildId) await this.storage.deleteByNoteId(noteId);
         return { success: true, chunksIndexed: 0 };
       }
 
@@ -161,18 +259,22 @@ class KnowledgeCopilotIndexService {
         return { success: true, chunksIndexed: 0 };
       }
 
-      const chunks = textChunks.map((chunk, index) => new Document({
-        id: `${noteId}_chunk${index}`,
-        pageContent: chunk.pageContent,
-        metadata: {
-          ...chunk.metadata,
-          id: `${noteId}_chunk${index}`,
-          noteId,
-          noteTitle,
-          startPos: index * Math.max(1, (chunkSize ?? 500) - (chunkOverlap ?? 50)),
-          endPos: index * Math.max(1, (chunkSize ?? 500) - (chunkOverlap ?? 50)) + chunk.pageContent.length,
-        },
-      }));
+      let previousStart = -1;
+      let previousEnd = 0;
+      const chunks = textChunks.map((chunk, index) => {
+        const from = Math.max(previousStart + 1, previousEnd - (chunkOverlap ?? 50));
+        const startPos = content.indexOf(chunk.pageContent, from);
+        if (startPos < 0) throw new Error('Cannot locate chunk in note');
+        const endPos = startPos + chunk.pageContent.length;
+        previousStart = startPos;
+        previousEnd = endPos;
+        const id = `${noteId}_chunk${index}`;
+        return new Document({
+          id,
+          pageContent: chunk.pageContent,
+          metadata: { ...chunk.metadata, id, noteId, noteTitle, startPos, endPos, rebuildId: params.rebuildId },
+        });
+      });
 
       await store.addDocuments(chunks);
 

@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { knowledgeCopilotIndexService as index } from '../../electron/main/services/knowledge-copilot/knowledge-copilot-index.service.js';
-import { VectorStoreService } from '../../electron/main/services/knowledge-copilot/vector-store.service.js';
+import { VectorStoreService } from '../../electron/main/services/knowledge-copilot/knowledge-copilot-vector-store.service.js';
 
 vi.mock('../../electron/main/services/log/logger.service.js', () => ({
   loggerService: { createLogger: () => console },
@@ -10,9 +10,9 @@ vi.mock('../../electron/main/services/log/logger.service.js', () => ({
 vi.mock('../../electron/main/services/error.service.js', () => ({ getErrorMessage: String }));
 vi.mock('../../electron/main/services/ai-provider.service.js', () => ({
   createProviderEmbeddings: ({ apiKey }: { apiKey: string }) => ({
-    embedDocuments: async () => {
+    embedDocuments: async (texts: string[]) => {
       if (apiKey === 'expired') throw new Error('expired');
-      return [[1, 0]];
+      return texts.map(() => [1, 0]);
     },
   }),
 }));
@@ -33,6 +33,48 @@ it('refreshes credentials, retains the previous index on embedding failure and s
     expect((await index.getStatus()).totalChunks).toBe(0);
     await index.initialize(root, config);
     expect((await index.getStatus()).totalChunks).toBe(1);
+  } finally {
+    await index.shutdown();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('keeps the active table searchable, resumes after restart and publishes only complete rebuilds', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'snaptium-rebuild-'));
+  const config = {
+    provider: 'openai', baseUrl: 'https://example.invalid', endpoint: '/embeddings', model: 'test', apiKey: 'valid',
+  } as const;
+  const query = { queryEmbedding: [1, 0], topK: 20, similarityThreshold: 0 };
+  const manifest = { a: 'v1', b: 'v2' };
+  const content = '第一段很短。\n\n第二段包含更多文本，检查位置。\n\n尾段';
+  try {
+    await index.initialize(root, config);
+    await index.indexNote({ noteId: 'old', noteTitle: 'old', content: 'old' });
+    const first = await index.beginRebuild(manifest);
+    const a = await index.indexNote({
+      noteId: 'a', noteTitle: 'a', content, chunkSize: 10, chunkOverlap: 0, rebuildId: first.id,
+    });
+    expect(a.chunksIndexed).toBeGreaterThan(1);
+    await expect(index.commitRebuild(first.id, a.chunksIndexed)).rejects.toThrow('Incomplete');
+    expect((await index.searchByVector(query))[0].chunk.noteId).toBe('old');
+    await index.shutdown();
+    await index.initialize(root, config);
+    expect((await index.getStatus()).pendingRebuild).toBe(true);
+    const resumed = await index.beginRebuild(manifest);
+    expect(resumed.counts).toEqual({ a: a.chunksIndexed });
+    await expect(index.commitRebuild(first.id, 0)).rejects.toThrow('Outdated');
+    await index.indexNote({ noteId: 'b', noteTitle: 'b', content: 'b', rebuildId: resumed.id });
+    await index.commitRebuild(resumed.id, a.chunksIndexed + 1);
+    await index.shutdown();
+    await index.initialize(root, config);
+    const results = await index.searchByVector(query);
+    expect(results).toHaveLength(a.chunksIndexed + 1);
+    for (const { chunk } of results) {
+      expect(chunk.noteId).not.toBe('old');
+      if (chunk.noteId === 'a') expect(content.slice(chunk.startPos, chunk.endPos)).toBe(chunk.content);
+    }
+    await index.clear();
+    expect((await index.getStatus()).totalChunks).toBe(0);
   } finally {
     await index.shutdown();
     await rm(root, { recursive: true, force: true });

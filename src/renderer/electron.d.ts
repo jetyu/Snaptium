@@ -532,6 +532,7 @@ declare global {
       knowledgeCopilot?: {
         initialize: () => Promise<{ success: boolean; error?: string }>;
         indexNote: (payload: {
+          rebuildId?: string;
           noteId: string;
           noteTitle: string;
           content: string;
@@ -652,7 +653,10 @@ declare global {
           tableName?: string;
           error?: string;
         }>;
-        rebuildIndex: () => Promise<{ success: boolean; error?: string }>;
+        rebuildIndex: (request?:
+          | { action: 'begin'; signatures: Record<string, string> }
+          | { action: 'commit'; id: string; expected: number }
+        ) => Promise<{ success: boolean; error?: string; id?: string; counts?: Record<string, number> }>;
       };
 
       aiChat?: {
