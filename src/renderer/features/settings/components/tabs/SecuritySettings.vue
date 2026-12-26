@@ -9,7 +9,7 @@
           <section class="setting-card security-card">
             <div class="setting-copy security-copy">
               <div class="security-title-row">
-                <p class="setting-label">{{ t('e2ee.securityTitle') }}</p>
+                <p data-setting="e2ee.securityTitle" class="setting-label">{{ t('e2ee.securityTitle') }}</p>
                 <span class="status-pill security-inline-status" :class="securityStatusToneClass">
                   {{ securityStatusLabel }}
                 </span>
@@ -40,7 +40,7 @@
           <!-- 修改主密码模块 -->
           <section v-if="e2eeHasKeySlots" class="setting-card">
             <div class="setting-copy">
-              <p class="setting-label">{{ t('e2ee.changePassword') }}</p>
+              <p data-setting="e2ee.changePassword" class="setting-label">{{ t('e2ee.changePassword') }}</p>
               <p class="setting-description">
                 {{ t('e2ee.masterPasswordDesc') }}
               </p>
@@ -56,7 +56,7 @@
           <!-- 恢复密钥管理模块 -->
           <section v-if="e2eeHasKeySlots" class="setting-card">
             <div class="setting-copy">
-              <p class="setting-label">{{ t('e2ee.recoveryKey.title') }}</p>
+              <p data-setting="e2ee.recoveryKey.title" class="setting-label">{{ t('e2ee.recoveryKey.title') }}</p>
               <p class="setting-description">
                 {{ t('e2ee.recoveryKey.description') }}
               </p>
@@ -216,6 +216,13 @@ type SecuritySubview = 'dashboard' | 'setup' | 'unlock' | 'recovery' | 'change' 
 const { t } = useI18n();
 
 const activeView = ref<SecuritySubview>('dashboard');
+
+defineExpose({
+  async openSearchTarget(): Promise<void> {
+    if (activeView.value !== 'dashboard') handleBack();
+    await initialStatus;
+  },
+});
 const e2eeState = ref<E2eeStatus | null>(null);
 const e2eeLoading = ref(false);
 
@@ -545,8 +552,9 @@ async function exportRecoveryKeyToTxt(): Promise<void> {
   }
 }
 
-onMounted(async () => {
-  await refreshE2eeState();
+let initialStatus: Promise<void>;
+onMounted(() => {
+  initialStatus = refreshE2eeState();
 });
 </script>
 

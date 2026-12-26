@@ -29,7 +29,7 @@
 
     <section class="setting-card">
       <div class="setting-copy">
-        <p class="setting-label">{{ t('scheduledBackup.location') }}</p>
+        <p data-setting="scheduledBackup.location" class="setting-label">{{ t('scheduledBackup.location') }}</p>
         <p class="setting-description backup-directory-path">
           {{ scheduledBackup.directoryPath || t('scheduledBackup.location.notSelected') }}
         </p>
@@ -41,7 +41,7 @@
 
     <section class="setting-card">
       <div class="setting-copy">
-        <p class="setting-label">{{ t('scheduledBackup.frequency') }}</p>
+        <p data-setting="scheduledBackup.frequency" class="setting-label">{{ t('scheduledBackup.frequency') }}</p>
         <p class="setting-description">{{ t('scheduledBackup.frequency.description') }}</p>
       </div>
       <label class="select-shell" :class="{ disabled: !scheduledBackup.enabled }">
@@ -58,7 +58,7 @@
 
     <section class="setting-card">
       <div class="setting-copy">
-        <p class="setting-label">{{ t('scheduledBackup.retention') }}</p>
+        <p data-setting="scheduledBackup.retention" class="setting-label">{{ t('scheduledBackup.retention') }}</p>
         <p class="setting-description">{{ t('scheduledBackup.retention.description') }}</p>
       </div>
       <label class="select-shell" :class="{ disabled: !scheduledBackup.enabled }">

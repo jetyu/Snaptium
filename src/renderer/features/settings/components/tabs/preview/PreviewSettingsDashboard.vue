@@ -4,7 +4,7 @@
       <div class="settings-row-grid">
         <section class="setting-card">
           <div class="setting-copy">
-            <p class="setting-label">{{ t('label.previewFontSize') }}</p>
+            <p data-setting="label.previewFontSize" class="setting-label">{{ t('label.previewFontSize') }}</p>
             <p class="setting-description">{{ t('text.previewFontSize') }}</p>
           </div>
           <div class="number-input-container">
@@ -16,7 +16,7 @@
 
         <section class="setting-card">
           <div class="setting-copy">
-            <p class="setting-label">{{ t('label.previewFont') }}</p>
+            <p data-setting="label.previewFont" class="setting-label">{{ t('label.previewFont') }}</p>
             <p class="setting-description">{{ t('text.previewFont') }}</p>
           </div>
           <label class="select-shell">
@@ -31,7 +31,7 @@
       </div>
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.previewAllowHtml') }}</p>
+          <p data-setting="label.previewAllowHtml" class="setting-label">{{ t('label.previewAllowHtml') }}</p>
           <p class="setting-description">{{ t('text.previewAllowHtml') }}</p>
         </div>
         <button type="button" class="startup-switch"
@@ -50,7 +50,7 @@
       <!-- SVG 渲染开关 -->
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.previewAllowInlineSvg') }}</p>
+          <p data-setting="label.previewAllowInlineSvg" class="setting-label">{{ t('label.previewAllowInlineSvg') }}</p>
           <p class="setting-description">{{ t('text.previewAllowInlineSvg') }}</p>
         </div>
         <button type="button" class="startup-switch"
@@ -70,7 +70,7 @@
       <!-- 远程图片配置 -->
       <section class="setting-card entry-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.previewRemoteImages') }}</p>
+          <p data-setting="label.previewRemoteImages" class="setting-label">{{ t('label.previewRemoteImages') }}</p>
           <p class="setting-description">
             {{ dynamicDescription }}
           </p>

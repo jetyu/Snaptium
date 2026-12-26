@@ -39,6 +39,10 @@ const syncStore = useSyncStore();
 
 const activeView = ref<'dashboard' | 'webdav' | 'oss-s3'>('dashboard');
 
+defineExpose({
+  openSearchTarget: () => handleBack(),
+});
+
 const pageTitle = computed(() => {
   switch (activeView.value) {
     case 'webdav': return t('option.sync.webdav') + ' ' + t('common.setting');

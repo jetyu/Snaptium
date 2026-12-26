@@ -6,7 +6,7 @@
       <div class="settings-grid">
         <section class="setting-card">
           <div class="setting-copy">
-            <p class="setting-label">{{ t('label.aiAssistant') }}</p>
+            <p data-setting="label.aiAssistant" class="setting-label">{{ t('label.aiAssistant') }}</p>
             <p class="setting-description">{{ t('text.aiAssistant') }}</p>
           </div>
           <button type="button" class="startup-switch" :class="{ enabled: settingsStore.config.aiAssistant.enabled }"
@@ -22,7 +22,7 @@
         </section>
         <section class="setting-card">
           <div class="setting-copy">
-            <p class="setting-label">{{ t('label.selectAIAssistantSourceName') }}</p>
+            <p data-setting="label.selectAIAssistantSourceName" class="setting-label">{{ t('label.selectAIAssistantSourceName') }}</p>
             <p class="setting-description">{{ chatSources.length === 0
               ? t('text.aiModelUnavailable')
               : t('text.selectAIAssistantSourceName') }}</p>
@@ -48,7 +48,7 @@
       <div class="settings-grid">
         <section class="setting-card">
           <div class="setting-copy">
-            <p class="setting-label">{{ t('label.aiWritingStyle') }}</p>
+            <p data-setting="label.aiWritingStyle" class="setting-label">{{ t('label.aiWritingStyle') }}</p>
             <p class="setting-description">{{ t('text.aiWritingStyle') }}</p>
           </div>
           <label class="select-shell" :class="{ disabled: !settingsStore.config.aiAssistant.enabled }">
@@ -62,7 +62,7 @@
         </section>
         <section class="setting-card">
           <div class="setting-copy">
-            <p class="setting-label">{{ t('label.aiWritingScenario') }}</p>
+            <p data-setting="label.aiWritingScenario" class="setting-label">{{ t('label.aiWritingScenario') }}</p>
             <p class="setting-description">{{ t('text.aiWritingScenario') }}</p>
           </div>
           <label class="select-shell" :class="{ disabled: !settingsStore.config.aiAssistant.enabled }">
@@ -82,7 +82,7 @@
       <div class="settings-grid">
         <section class="setting-card">
           <div class="setting-copy">
-            <p class="setting-label">{{ t('label.aiAutoContinue') }}</p>
+            <p data-setting="label.aiAutoContinue" class="setting-label">{{ t('label.aiAutoContinue') }}</p>
             <p class="setting-description">{{ t('text.aiAutoContinue') }}</p>
           </div>
           <button type="button" class="startup-switch"
@@ -96,7 +96,7 @@
         </section>
         <section class="setting-card">
           <div class="setting-copy">
-            <p class="setting-label">{{ t('label.aiWritingMode') }}</p>
+            <p data-setting="label.aiWritingMode" class="setting-label">{{ t('label.aiWritingMode') }}</p>
             <p class="setting-description">{{ t(`text.aiWritingMode.${settingsStore.config.aiAssistant.triggerMode}`) }}
             </p>
           </div>
@@ -117,7 +117,7 @@
       <div class="settings-grid">
         <section class="setting-card">
           <div class="setting-copy">
-            <p class="setting-label">{{ t('label.aiQuickTranslation') }}</p>
+            <p data-setting="label.aiQuickTranslation" class="setting-label">{{ t('label.aiQuickTranslation') }}</p>
             <p class="setting-description">{{ t('text.aiQuickTranslation') }}</p>
           </div>
           <label class="select-shell" :class="{ disabled: !settingsStore.config.aiAssistant.enabled }">
