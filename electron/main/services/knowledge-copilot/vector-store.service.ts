@@ -46,7 +46,7 @@ function hasToArray(value: unknown): value is { toArray(): unknown[] } {
   return typeof value === 'object' && value !== null && 'toArray' in value && typeof value.toArray === 'function';
 }
 
-class VectorStoreService {
+export class VectorStoreService {
   private db: LanceDbConnection | null;
   private table: LanceDbTable | null;
   private tableName: string;
@@ -84,13 +84,8 @@ class VectorStoreService {
 
       this.db = await lancedb.connect(dbPath);
 
-      try {
-        this.table = await this.db.openTable(this.tableName);
-        logger.debug(`Opened existing table: ${this.tableName}`);
-      } catch {
-        logger.warn('Table not found, will create on first insert');
-        this.table = null;
-      }
+      const tables = await this.db.tableNames();
+      this.table = tables.includes(this.tableName) ? await this.db.openTable(this.tableName) : null;
 
       this.isInitialized = true;
       logger.debug('Initialization complete');
@@ -109,6 +104,10 @@ class VectorStoreService {
     if (!chunks || chunks.length === 0) {
       return;
     }
+    const noteId = chunks[0].noteId;
+    if (!noteId || chunks.some(chunk => chunk.noteId !== noteId || !chunk.vector?.length)) {
+      throw new Error('Expected vectors for a single note');
+    }
 
     await this.enqueueMutation(async () => {
       if (!this.isInitialized) {
@@ -123,10 +122,14 @@ class VectorStoreService {
         }
 
         if (!this.table) {
-          this.table = await this.db.createTable(this.tableName, chunks, { mode: 'overwrite' });
+          this.table = await this.db.createTable(this.tableName, chunks);
           logger.debug(`Created new table: ${this.tableName}`);
         } else {
-          await this.table.add(chunks);
+          await this.table.mergeInsert('id')
+            .whenMatchedUpdateAll()
+            .whenNotMatchedInsertAll()
+            .whenNotMatchedBySourceDelete({ where: `noteId = '${noteId.replace(/'/g, "''")}'` })
+            .execute(chunks);
         }
 
         logger.debug(`Successfully added ${chunks.length} chunks`);
@@ -229,7 +232,7 @@ class VectorStoreService {
       }
 
       try {
-        await this.table.delete(`noteId = '${noteId}'`);
+        await this.table.delete(`noteId = '${noteId.replace(/'/g, "''")}'`);
         logger.debug(`Deleted chunks for note ${noteId}`);
       } catch (error) {
         logger.error(`Error deleting chunks: ${getErrorMessage(error)}`);
@@ -304,5 +307,3 @@ class VectorStoreService {
     }
   }
 }
-
-export const vectorStoreService = new VectorStoreService();

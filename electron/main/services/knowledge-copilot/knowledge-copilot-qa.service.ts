@@ -53,11 +53,7 @@ function createInsufficientEvidenceMessage(): string {
 export async function ensureKnowledgeCopilotReady(): Promise<KnowledgeCopilotConfig> {
   const config = await aiConfigService.resolveKnowledgeCopilotConfig();
 
-  if (!knowledgeCopilotIndexService.isReady()) {
-    await knowledgeCopilotIndexService.initialize(config.workspaceRoot, config.embeddingConfig);
-  } else {
-    await knowledgeCopilotIndexService.updateEmbeddingConfig(config.embeddingConfig);
-  }
+  await knowledgeCopilotIndexService.initialize(config.workspaceRoot, config.embeddingConfig);
 
   return config;
 }

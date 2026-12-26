@@ -2,7 +2,7 @@ import { Document } from '@langchain/core/documents';
 import type { DocumentInterface } from '@langchain/core/documents';
 import type { EmbeddingsInterface } from '@langchain/core/embeddings';
 import { VectorStore } from '@langchain/core/vectorstores';
-import { vectorStoreService } from './vector-store.service.js';
+import { VectorStoreService } from './vector-store.service.js';
 
 export interface SnaptiumVectorFilter {
   noteId?: string;
@@ -22,7 +22,7 @@ export class SnaptiumLanceVectorStore extends VectorStore {
   declare FilterType: SnaptiumVectorFilter;
   lc_namespace = ['snaptium', 'knowledge_copilot', 'vectorstores'];
 
-  constructor(embeddings: EmbeddingsInterface) {
+  constructor(embeddings: EmbeddingsInterface, readonly storage = new VectorStoreService()) {
     super(embeddings, {});
   }
 
@@ -31,7 +31,7 @@ export class SnaptiumLanceVectorStore extends VectorStore {
   }
 
   async initialize(workspaceRoot: string): Promise<void> {
-    await vectorStoreService.initialize(workspaceRoot);
+    await this.storage.initialize(workspaceRoot);
   }
 
   async addDocuments(documents: DocumentInterface[]): Promise<string[]> {
@@ -42,7 +42,7 @@ export class SnaptiumLanceVectorStore extends VectorStore {
   async addVectors(vectors: number[][], documents: DocumentInterface[]): Promise<string[]> {
     const now = Date.now();
     const ids = documents.map((document, index) => document.id || textMetadata(document.metadata.id) || `chunk-${now}-${index}`);
-    await vectorStoreService.addChunks(documents.map((document, index) => ({
+    await this.storage.addChunks(documents.map((document, index) => ({
       id: ids[index],
       noteId: textMetadata(document.metadata.noteId),
       noteTitle: textMetadata(document.metadata.noteTitle),
@@ -59,10 +59,10 @@ export class SnaptiumLanceVectorStore extends VectorStore {
   async delete(params: Record<string, unknown> = {}): Promise<void> {
     const noteId = textMetadata(params.noteId);
     if (noteId) {
-      await vectorStoreService.deleteByNoteId(noteId);
+      await this.storage.deleteByNoteId(noteId);
       return;
     }
-    if (params.all === true) await vectorStoreService.clear();
+    if (params.all === true) await this.storage.clear();
   }
 
   async similaritySearchVectorWithScore(
@@ -70,7 +70,7 @@ export class SnaptiumLanceVectorStore extends VectorStore {
     k: number,
     filter?: SnaptiumVectorFilter,
   ): Promise<Array<[DocumentInterface, number]>> {
-    const results = await vectorStoreService.search(query, k, filter?.threshold ?? 0);
+    const results = await this.storage.search(query, k, filter?.threshold ?? 0);
     return results
       .filter((result) => !filter?.noteId || result.noteId === filter.noteId)
       .map((result) => [

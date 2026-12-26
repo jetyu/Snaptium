@@ -1,4 +1,3 @@
-import { vectorStoreService } from './vector-store.service.js';
 import { loggerService } from '../log/logger.service.js';
 import { getErrorMessage } from '../error.service.js';
 import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters';
@@ -88,7 +87,19 @@ class KnowledgeCopilotIndexService {
    * @param {string} workspaceRoot - Workspace root directory
    * @param {Object} embeddingConfig - Embedding API configuration
    */
-  async initialize(workspaceRoot: string, embeddingConfig: EmbeddingConfig): Promise<{ success: boolean }> {
+  private initialization = Promise.resolve();
+
+  initialize(workspaceRoot: string, embeddingConfig: EmbeddingConfig): Promise<{ success: boolean }> {
+    const pending = this.initialization.then(() => this.configure(workspaceRoot, embeddingConfig));
+    this.initialization = pending.then(() => undefined, () => undefined);
+    return pending;
+  }
+
+  private async configure(workspaceRoot: string, embeddingConfig: EmbeddingConfig): Promise<{ success: boolean }> {
+    if (this.isInitialized && this.workspaceRoot === workspaceRoot) {
+      this.updateEmbeddingConfig(embeddingConfig);
+      return { success: true };
+    }
     try {
       logger.info(`Initializing with workspace root: ${workspaceRoot}`);
 
@@ -96,15 +107,16 @@ class KnowledgeCopilotIndexService {
         throw new Error('Invalid embedding configuration: Missing endpoint or model');
       }
 
-      this.workspaceRoot = workspaceRoot;
-      this.embeddingConfig = embeddingConfig;
-      this.vectorStore = new SnaptiumLanceVectorStore(createProviderEmbeddings({
+      const store = new SnaptiumLanceVectorStore(createProviderEmbeddings({
         provider: embeddingConfig.provider,
         baseUrl: embeddingConfig.baseUrl,
         apiKey: embeddingConfig.apiKey,
         model: embeddingConfig.model,
       }));
-      await this.vectorStore.initialize(workspaceRoot);
+      await store.initialize(workspaceRoot);
+      this.workspaceRoot = workspaceRoot;
+      this.embeddingConfig = { ...embeddingConfig };
+      this.vectorStore = store;
 
       this.isInitialized = true;
       logger.info('Initialization complete');
@@ -130,12 +142,12 @@ class KnowledgeCopilotIndexService {
 
     try {
       if (!content || content.trim().length === 0) {
-        await vectorStoreService.deleteByNoteId(noteId);
+        await this.storage.deleteByNoteId(noteId);
         return { success: true, chunksIndexed: 0 };
       }
 
       if (!this.vectorStore) throw new Error('Knowledge Copilot vector store is unavailable');
-      await this.vectorStore.delete({ noteId });
+      const store = this.vectorStore;
 
       const splitter = new RecursiveCharacterTextSplitter({
         chunkSize: chunkSize ?? 500,
@@ -162,7 +174,7 @@ class KnowledgeCopilotIndexService {
         },
       }));
 
-      await this.vectorStore.addDocuments(chunks);
+      await store.addDocuments(chunks);
 
       return {
         success: true,
@@ -186,7 +198,7 @@ class KnowledgeCopilotIndexService {
     const { queryEmbedding, topK, similarityThreshold } = params;
 
     try {
-      const results = await vectorStoreService.search(
+      const results = await this.storage.search(
         queryEmbedding,
         topK,
         similarityThreshold
@@ -319,7 +331,7 @@ class KnowledgeCopilotIndexService {
     }
 
     try {
-      await vectorStoreService.deleteByNoteId(noteId);
+      await this.storage.deleteByNoteId(noteId);
       return { success: true };
     } catch (error) {
       logger.error(`Error deleting note index ${noteId}: ${getErrorMessage(error)}`);
@@ -340,7 +352,7 @@ class KnowledgeCopilotIndexService {
     }
 
     try {
-      const stats = await vectorStoreService.getStats();
+      const stats = await this.storage.getStats();
       const { isInitialized: _ignored, ...restStats } = stats;
       return {
         isInitialized: true,
@@ -360,27 +372,32 @@ class KnowledgeCopilotIndexService {
    */
   async clear(): Promise<void> {
     if (!this.isInitialized) return;
-    await vectorStoreService.clear();
+    await this.storage.clear();
+  }
+
+  private get storage() {
+    if (!this.vectorStore) throw new Error('Knowledge Copilot vector store is unavailable');
+    return this.vectorStore.storage;
   }
 
   /**
    * Update embedding configuration (Atomic)
    * @param {Object} embeddingConfig - New embedding configuration
    */
-  async updateEmbeddingConfig(embeddingConfig: EmbeddingConfig): Promise<void> {
+  private updateEmbeddingConfig(embeddingConfig: EmbeddingConfig): void {
     const changed = !this.embeddingConfig
       || this.embeddingConfig.provider !== embeddingConfig.provider
       || this.embeddingConfig.baseUrl !== embeddingConfig.baseUrl
+      || this.embeddingConfig.apiKey !== embeddingConfig.apiKey
       || this.embeddingConfig.model !== embeddingConfig.model;
-    this.embeddingConfig = embeddingConfig;
     if (!changed || !this.workspaceRoot) return;
     this.vectorStore = new SnaptiumLanceVectorStore(createProviderEmbeddings({
       provider: embeddingConfig.provider,
       baseUrl: embeddingConfig.baseUrl,
       apiKey: embeddingConfig.apiKey,
       model: embeddingConfig.model,
-    }));
-    await this.vectorStore.initialize(this.workspaceRoot);
+    }), this.storage);
+    this.embeddingConfig = { ...embeddingConfig };
     logger.info('Embedding config updated');
   }
 
@@ -389,7 +406,7 @@ class KnowledgeCopilotIndexService {
    */
   async shutdown(): Promise<void> {
     if (this.isInitialized) {
-      await vectorStoreService.close();
+      await this.storage.close();
       this.isInitialized = false;
       logger.info('Shutdown complete');
     }

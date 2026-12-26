@@ -63,6 +63,12 @@ function hashText(value: string): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
+function embeddingIdentity(settings: ReturnType<typeof useSettingsStore>): string {
+  const { embeddingSourceId, embeddingModel } = settings.config.knowledgeCopilot;
+  const source = settings.config.aiSources.sources.find(item => item.id === embeddingSourceId);
+  return JSON.stringify([embeddingSourceId, source?.provider, hashText(source?.baseUrl || ''), embeddingModel]);
+}
+
 function buildIndexSignature(
   note: NoteIndexPayload,
   chunkSize: number,
@@ -150,7 +156,7 @@ export const useKnowledgeCopilotStore = defineStore('knowledgeCopilot', () => {
         { id: noteId, title: noteTitle, content },
         chunkSize,
         chunkOverlap,
-        String(knowledgeCopilotConfig.embeddingModel || ''),
+        embeddingIdentity(settingsStore),
       );
 
       await settingsStore.persistence.save({
@@ -190,7 +196,7 @@ export const useKnowledgeCopilotStore = defineStore('knowledgeCopilot', () => {
   ) => {
     const settingsStore = useSettingsStore();
     const knowledgeCopilotConfig = settingsStore.config.knowledgeCopilot;
-    const embeddingModel = String(knowledgeCopilotConfig.embeddingModel || '');
+    const embeddingModel = embeddingIdentity(settingsStore);
     const embeddingSource = settingsStore.config.aiSources.sources.find(
       source => source.id === knowledgeCopilotConfig.embeddingSourceId,
     );
@@ -278,7 +284,8 @@ export const useKnowledgeCopilotStore = defineStore('knowledgeCopilot', () => {
       if (staleNoteIds.length > 0) {
         await runWithConcurrency(
           staleNoteIds.map((noteId) => async () => {
-            await knowledgeCopilotService.deleteNoteIndex(noteId);
+            const result = await knowledgeCopilotService.deleteNoteIndex(noteId);
+            if (!result.success) throw new Error(result.error || 'Failed to delete note index');
             return noteId;
           }),
           rebuildConcurrency,
