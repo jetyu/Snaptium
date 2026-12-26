@@ -1,3 +1,7 @@
+### v2.2.13 - 2026-12-26
+#### New
+* Search Preferences by setting name, category, or common alias. Click a result or select it with the arrow keys and press Enter to jump to the setting and briefly highlight it.
+
 ### v2.2.12 - 2026-11-24
 This update optimizes details and user experience.
 #### Improvements
