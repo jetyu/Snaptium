@@ -653,7 +653,8 @@ declare global {
           tableName?: string;
           error?: string;
         }>;
-        rebuildIndex: (request?:
+        rebuildIndex: (request:
+          | { action: 'clear' }
           | { action: 'begin'; signatures: Record<string, string> }
           | { action: 'commit'; id: string; expected: number }
         ) => Promise<{ success: boolean; error?: string; id?: string; counts?: Record<string, number> }>;

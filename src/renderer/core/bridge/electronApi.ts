@@ -975,7 +975,7 @@ export const electronApi = {
     commitRebuild: (id: string, expected: number) =>
       electronApi.knowledgeCopilot.getApi().rebuildIndex({ action: 'commit', id, expected }),
     clearIndex: (): Promise<{ success: boolean; error?: string }> => {
-      return electronApi.knowledgeCopilot.getApi().rebuildIndex();
+      return electronApi.knowledgeCopilot.getApi().rebuildIndex({ action: 'clear' });
     },
   },
 
