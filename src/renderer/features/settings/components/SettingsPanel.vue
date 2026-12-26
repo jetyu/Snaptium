@@ -3,9 +3,32 @@
     <aside class="settings-panel__sidebar">
       <header class="settings-panel__sidebar-header">
         <h2>{{ t('pref.pane.title') }}</h2>
+        <div class="settings-search">
+          <IconSearch :size="16" aria-hidden="true" />
+          <input ref="input" v-model="query" role="combobox" autocomplete="off" aria-autocomplete="list"
+            :placeholder="t('pref.search.placeholder')" :aria-label="t('pref.search.placeholder')"
+            :aria-expanded="!!query.trim()" :aria-controls="listId"
+            :aria-activedescendant="results[selected] ? listId + selected : undefined"
+            @keydown="onSearchKey" />
+          <button v-if="query" type="button" :aria-label="t('pref.search.clear')" @click="clearQuery">
+            <IconX :size="15" aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
-      <nav class="settings-panel__nav" :aria-label="t('pref.pane.title')">
+      <div v-show="query.trim()" class="settings-panel__nav">
+        <ul :id="listId" role="listbox" :aria-label="t('pref.search.placeholder')">
+          <li v-for="(result, index) in results" :id="listId + index" :key="result.key"
+            role="option" :aria-selected="selected === index" class="settings-panel__tab search-result"
+            :class="{ 'is-active': selected === index }" @click="choose(result)">
+            <span>{{ result.title }}</span>
+            <small>{{ result.category }}</small>
+            <small v-if="result.requirement">{{ t(result.requirement) }}</small>
+          </li>
+        </ul>
+        <p v-if="!results.length" role="status">{{ t('pref.search.empty') }}</p>
+      </div>
+      <nav v-show="!query.trim()" class="settings-panel__nav" :aria-label="t('pref.pane.title')">
         <ul>
           <template v-for="tab in tabs" :key="tab.id">
             <li v-if="tab.type === 'group'" class="settings-panel__group-header">
@@ -29,9 +52,9 @@
     </aside>
 
     <main class="settings-panel__content">
-      <div class="settings-panel__content-inner">
-        <Transition name="settings-panel-slide" mode="out-in">
-          <component :is="currentComponent" :key="activeTab" />
+      <div ref="content" class="settings-panel__content-inner">
+        <Transition name="settings-panel-slide" mode="out-in" @after-enter="locate">
+          <component :is="currentComponent" :key="activeTab" ref="page" />
         </Transition>
       </div>
     </main>
@@ -39,10 +62,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, type Component, watchEffect } from 'vue';
+import { computed, type Component, nextTick, ref, useId, watch, watchEffect } from 'vue';
+import { searchSettings, type SettingResult } from '../config/settings-search';
 import { useI18n } from 'vue-i18n';
 import {
   IconAdjustments,
+  IconSearch,
+  IconX,
   IconBrowser,
   IconEdit,
   IconShield,
@@ -114,6 +140,77 @@ const currentComponent = computed(() => {
   const tab = tabs.value.find((item) => item.id === activeTab.value);
   return tab && tab.type !== 'group' ? tab.component : null;
 });
+
+const query = ref('');
+const selected = ref(0);
+const listId = useId();
+const input = ref<HTMLInputElement>();
+const content = ref<HTMLElement>();
+const page = ref<{ openSearchTarget?: (nested: boolean) => void | Promise<void> }>();
+const results = computed(() => searchSettings(query.value, tabs.value.flatMap(tab =>
+  tab.type === 'group' ? [] : [{ id: tab.id, title: tab.label ?? t(tab.labelKey ?? '') }]
+), key => t(key)));
+
+watch(results, () => {
+  selected.value = 0;
+  if (results.value.length) void nextTick(scrollSelection);
+});
+
+function scrollSelection(): void {
+  document.getElementById(listId + selected.value)?.scrollIntoView({ block: 'nearest' });
+}
+
+function clearQuery(): void {
+  query.value = '';
+  input.value?.focus();
+}
+
+function onSearchKey(event: KeyboardEvent): void {
+  if (event.isComposing || !query.value) return;
+  const { key } = event;
+  if (!['Escape', 'ArrowDown', 'ArrowUp', 'Enter'].includes(key)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (key === 'Escape') return clearQuery();
+  const current = results.value[selected.value];
+  if (!current) return;
+  if (key === 'Enter') return choose(current);
+  const count = results.value.length;
+  selected.value = (selected.value + (key === 'ArrowDown' ? 1 : -1) + count) % count;
+  scrollSelection();
+}
+
+let pending: SettingResult | undefined;
+let highlight: Animation | undefined;
+watch(activeTab, tab => {
+  if (pending?.tab !== tab) pending = undefined;
+});
+
+function choose(result: SettingResult): void {
+  clearQuery();
+  highlight?.cancel();
+  pending = result;
+  if (activeTab.value === result.tab) void locate();
+  else setActiveTab(result.tab);
+}
+
+async function locate(): Promise<void> {
+  const target = pending;
+  if (!target || !page.value || target.tab !== activeTab.value) return;
+  await page.value.openSearchTarget?.(!!target.nested);
+  await nextTick();
+  if (pending !== target || target.tab !== activeTab.value) return;
+  pending = undefined;
+  const find = (key: string) => content.value?.querySelector<HTMLElement>(`[data-setting="${key}"]`);
+  const label = find(target.key) ?? (target.fallback && find(target.fallback));
+  if (!label) return;
+  const row = label.closest('.setting-card') ?? label;
+  row.scrollIntoView({ block: 'center' });
+  highlight = row.animate([
+    { backgroundColor: 'color-mix(in srgb, var(--accent) 22%, var(--surface-raised))', offset: 0 },
+    { backgroundColor: 'color-mix(in srgb, var(--accent) 22%, var(--surface-raised))', offset: 0.55 },
+  ], 1500);
+}
 </script>
 
 <style scoped>
@@ -153,6 +250,57 @@ const currentComponent = computed(() => {
   color: var(--text-primary);
   font-size: 1rem;
   font-weight: 700;
+}
+
+.settings-search {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+}
+
+.settings-search:focus-within {
+  border-color: var(--accent);
+}
+
+.settings-search input,
+.settings-search button {
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.settings-search input {
+  flex: 1;
+  min-width: 0;
+  outline: none;
+  font: inherit;
+  font-size: 0.86rem;
+  color: var(--text-primary);
+}
+
+.settings-search button {
+  display: flex;
+  cursor: pointer;
+}
+
+.settings-panel__tab.search-result {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+
+.search-result small,
+.settings-panel__nav p {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
 }
 
 .settings-panel__nav {

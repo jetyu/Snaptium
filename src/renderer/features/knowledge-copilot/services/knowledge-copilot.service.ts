@@ -27,6 +27,7 @@ interface AppConfig {
 }
 
 export interface IndexNoteRequest {
+  rebuildId?: string;
   noteId: string;
   noteTitle: string;
   content: string;
@@ -34,18 +35,13 @@ export interface IndexNoteRequest {
   chunkOverlap?: number;
 }
 
-export interface RebuildIndexProgress {
-  total: number;
-  current: number;
-  success: number;
-  failed: number;
-}
-
 /**
  * KnowledgeCopilot Service - Orchestration Layer
  * Handles complex business logic, initialization, and cross-service coordination.
  */
 export const knowledgeCopilotService = {
+  beginRebuild: electronApi.knowledgeCopilot.beginRebuild,
+  commitRebuild: electronApi.knowledgeCopilot.commitRebuild,
   isAvailable(): boolean {
     return electronApi.knowledgeCopilot.isAvailable();
   },
@@ -82,55 +78,8 @@ export const knowledgeCopilotService = {
     return await electronApi.knowledgeCopilot.indexNote({
       ...request,
       chunkSize: request.chunkSize || 500,
-      chunkOverlap: request.chunkOverlap || 50,
+      chunkOverlap: request.chunkOverlap ?? 50,
     });
-  },
-
-  /**
-   * Full rebuild loop orchestrated in Renderer (Business Loop)
-   */
-  async rebuildIndex(
-    notes: Array<{ id: string; title: string; content: string }>,
-    options: { chunkSize: number; chunkOverlap: number; onProgress?: (p: RebuildIndexProgress) => void }
-  ) {
-    const clearResult = await electronApi.knowledgeCopilot.clearIndex();
-    if (!clearResult.success) {
-      throw new Error(clearResult.error || 'Failed to clear vector index');
-    }
-
-    const total = notes.length;
-    let successCount = 0;
-    let failCount = 0;
-
-    for (let i = 0; i < total; i++) {
-      const note = notes[i];
-      try {
-        const res = await this.indexNote({
-          noteId: note.id,
-          noteTitle: note.title,
-          content: note.content,
-          chunkSize: options.chunkSize,
-          chunkOverlap: options.chunkOverlap,
-        });
-
-        if (res.success) {
-          successCount++;
-        } else {
-          failCount++;
-        }
-      } catch (error) {
-        failCount++;
-      }
-
-      options.onProgress?.({
-        total,
-        current: i + 1,
-        success: successCount,
-        failed: failCount,
-      });
-    }
-
-    return { total, successCount, failCount };
   },
 
   async answerQuestionStream(

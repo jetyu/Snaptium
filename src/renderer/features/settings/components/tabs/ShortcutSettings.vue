@@ -1,6 +1,6 @@
 ﻿<template>
   <div class="shortcut-settings">
-    <h3 class="panel-title">{{ t('shortcuts.title') }}</h3>
+    <h3 data-setting="pref.pane.shortcuts" class="panel-title">{{ t('shortcuts.title') }}</h3>
 
     <div class="shortcuts-container">
       <div v-for="[category, cmds] in shortcutsStore.commandsByCategory" :key="category" class="category-section">

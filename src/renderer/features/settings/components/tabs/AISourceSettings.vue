@@ -1,7 +1,7 @@
 <template>
   <div class="ai-source-settings">
     <div class="header-actions">
-      <h3 class="panel-title">{{ t('pref.pane.aiSources') }}</h3>
+      <h3 data-setting="pref.pane.aiSources" class="panel-title">{{ t('pref.pane.aiSources') }}</h3>
       <div v-if="!showAddForm" class="official-ai-sponsor">
         <img :src="siliconFlowLogoUrl" alt="" aria-hidden="true" class="official-ai-sponsor-logo" />
         <span>{{ t('text.officialInnerAiSource') }}</span>

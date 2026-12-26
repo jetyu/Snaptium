@@ -7,7 +7,7 @@ import { buildKnowledgeAnswerPrompt, buildKnowledgeConversationSummaryPrompt, bu
 import { $t } from '../../utils/i18n.js';
 import { AIMessage, HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { KNOWLEDGE_COPILOT_CONVERSATION_LIMITS, type KnowledgeCopilotConversationContext } from '../../../shared/knowledge-copilot.constants.js';
-import { formatKnowledgeCopilotConversationContext, getKnowledgeCopilotRecentHistory, getKnowledgeCopilotSummaryCandidates } from './knowledge-copilot-conversation-context.service.js';
+import { formatKnowledgeCopilotConversationHistory, formatKnowledgeCopilotConversationContext, getKnowledgeCopilotRecentHistory, getKnowledgeCopilotSummaryCandidates } from './knowledge-copilot-conversation-context.service.js';
 
 const logger = loggerService.createLogger('Main:KnowledgeCopilotQAService');
 
@@ -53,11 +53,7 @@ function createInsufficientEvidenceMessage(): string {
 export async function ensureKnowledgeCopilotReady(): Promise<KnowledgeCopilotConfig> {
   const config = await aiConfigService.resolveKnowledgeCopilotConfig();
 
-  if (!knowledgeCopilotIndexService.isReady()) {
-    await knowledgeCopilotIndexService.initialize(config.workspaceRoot, config.embeddingConfig);
-  } else {
-    await knowledgeCopilotIndexService.updateEmbeddingConfig(config.embeddingConfig);
-  }
+  await knowledgeCopilotIndexService.initialize(config.workspaceRoot, config.embeddingConfig);
 
   return config;
 }
@@ -86,15 +82,18 @@ export async function answerKnowledgeQuestionStream(
   if (chatModel && summaryCandidates.length > 0) {
     const summarized = await chatModel.invoke([
       new SystemMessage(buildKnowledgeConversationSummaryPrompt()),
-      new HumanMessage([conversationSummary, formatKnowledgeCopilotConversationContext({ ...context, summary: undefined, turns: summaryCandidates })].filter(Boolean).join('\n\n')),
+      new HumanMessage([conversationSummary, formatKnowledgeCopilotConversationHistory(summaryCandidates)].filter(Boolean).join('\n\n')),
     ], { signal });
-    conversationSummary = summarized.text.trim().slice(0, KNOWLEDGE_COPILOT_CONVERSATION_LIMITS.SUMMARY_LENGTH) || conversationSummary;
-    conversationSummaryUpToQuestionId = summaryCandidates[summaryCandidates.length - 1]?.id ?? conversationSummaryUpToQuestionId;
+    const summary = summarized.text.trim().slice(0, KNOWLEDGE_COPILOT_CONVERSATION_LIMITS.SUMMARY_LENGTH);
+    if (summary) {
+      conversationSummary = summary;
+      conversationSummaryUpToQuestionId = summaryCandidates[summaryCandidates.length - 1].id;
+    }
   }
   const conversationContext = { ...context, summary: conversationSummary, summaryUpToQuestionId: conversationSummaryUpToQuestionId };
   const recentHistory = getKnowledgeCopilotRecentHistory(conversationContext);
   let retrievalQuery = query;
-  if (chatModel && recentHistory.length > 0) {
+  if (chatModel && (recentHistory.length > 0 || conversationSummary)) {
     try {
       const rewritten = await chatModel.invoke([
         new SystemMessage(buildKnowledgeFollowupRewritePrompt(config.uiLanguage, query)),

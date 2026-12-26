@@ -6,7 +6,7 @@
       <div v-if="activeView === 'dashboard'" class="settings-grid">
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.noteStorageLocation') }}</p>
+          <p data-setting="label.noteStorageLocation" class="setting-label">{{ t('label.noteStorageLocation') }}</p>
           <p class="setting-description">{{ t('text.noteStorageLocation') }}{{ settingsStore.config.noteStorage.path }}
           </p>
         </div>
@@ -17,7 +17,7 @@
 
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.scheduledBackup') }}</p>
+          <p data-setting="label.scheduledBackup" class="setting-label">{{ t('label.scheduledBackup') }}</p>
           <p class="setting-description">{{ scheduledBackupSummary }}</p>
         </div>
           <button type="button" class="action-button secondary" @click="openScheduledBackupSettings">
@@ -27,7 +27,7 @@
 
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.maxHistoryVersions') }}</p>
+          <p data-setting="label.maxHistoryVersions" class="setting-label">{{ t('label.maxHistoryVersions') }}</p>
           <p class="setting-description">{{ t('text.maxHistoryVersions') }}</p>
         </div>
         <label class="select-shell">
@@ -44,7 +44,7 @@
 
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.snapshotInterval') }}</p>
+          <p data-setting="label.snapshotInterval" class="setting-label">{{ t('label.snapshotInterval') }}</p>
           <p class="setting-description">{{ t('text.snapshotInterval') }}</p>
         </div>
         <label class="select-shell" :class="{ disabled: maxHistoryVersions === 0 }">
@@ -60,7 +60,7 @@
 
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.trashAutoClear') }}</p>
+          <p data-setting="label.trashAutoClear" class="setting-label">{{ t('label.trashAutoClear') }}</p>
           <p class="setting-description">{{ t('text.trashAutoClear') }}</p>
         </div>
         <label class="select-shell">
@@ -75,7 +75,7 @@
 
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.importExportSettings') }}</p>
+          <p data-setting="label.importExportSettings" class="setting-label">{{ t('label.importExportSettings') }}</p>
           <p class="setting-description">{{ t('text.importExportSettings') }}</p>
         </div>
         <div class="settings-row">
@@ -93,7 +93,7 @@
 
       <section class="setting-card data-transfer-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('dataTransfer.sppx.sectionTitle') }}</p>
+          <p data-setting="dataTransfer.sppx.sectionTitle" class="setting-label">{{ t('dataTransfer.sppx.sectionTitle') }}</p>
           <p class="setting-description">{{ t('dataTransfer.sppx.sectionDescription') }}</p>
         </div>
         <div class="settings-row">
@@ -110,7 +110,7 @@
 
       <section class="setting-card data-transfer-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('dataTransfer.markdown.sectionTitle') }}</p>
+          <p data-setting="dataTransfer.markdown.sectionTitle" class="setting-label">{{ t('dataTransfer.markdown.sectionTitle') }}</p>
           <p class="setting-description">{{ t('dataTransfer.markdown.sectionDescription') }}</p>
         </div>
         <div class="settings-row">
@@ -165,6 +165,12 @@ const workspaceStore = useWorkspaceStore();
 
 const busyAction = ref<BusyAction>(null);
 const activeView = ref<NoteStorageView>('dashboard');
+
+defineExpose({
+  openSearchTarget(nested: boolean): void {
+    activeView.value = nested ? 'scheduled-backup' : 'dashboard';
+  },
+});
 
 const isBusy = computed(() => busyAction.value !== null);
 const pageTitle = computed(() => activeView.value === 'scheduled-backup'

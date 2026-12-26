@@ -5,6 +5,7 @@
  */
 
 import { defineStore } from 'pinia';
+import { hashText } from '@renderer/core/utils/text.utils';
 import { ref } from 'vue';
 import { knowledgeCopilotService } from '../services/knowledge-copilot.service';
 import { createLogger } from '@renderer/features/logger';
@@ -54,13 +55,10 @@ interface StatusCachePayload {
 
 const STATUS_CACHE_TTL_MS = 12_000;
 
-function hashText(value: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < value.length; i += 1) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(8, '0');
+function embeddingIdentity(settings: ReturnType<typeof useSettingsStore>): string {
+  const { embeddingSourceId, embeddingModel } = settings.config.knowledgeCopilot;
+  const source = settings.config.aiSources.sources.find(item => item.id === embeddingSourceId);
+  return JSON.stringify([embeddingSourceId, source?.provider, hashText(source?.baseUrl || ''), embeddingModel]);
 }
 
 function buildIndexSignature(
@@ -70,7 +68,7 @@ function buildIndexSignature(
   embeddingModel: string,
 ): string {
   const contentHash = hashText(`${note.title || ''}\u001E${note.content || ''}`);
-  return [embeddingModel || '', String(chunkSize), String(chunkOverlap), contentHash].join('\u001F');
+  return [embeddingModel, String(chunkSize), String(chunkOverlap), contentHash].join('\u001F');
 }
 
 async function runWithConcurrency<T>(tasks: Array<() => Promise<T>>, concurrency: number): Promise<T[]> {
@@ -150,7 +148,7 @@ export const useKnowledgeCopilotStore = defineStore('knowledgeCopilot', () => {
         { id: noteId, title: noteTitle, content },
         chunkSize,
         chunkOverlap,
-        String(knowledgeCopilotConfig.embeddingModel || ''),
+        embeddingIdentity(settingsStore),
       );
 
       await settingsStore.persistence.save({
@@ -188,9 +186,10 @@ export const useKnowledgeCopilotStore = defineStore('knowledgeCopilot', () => {
     reason: IndexStatus['rebuildReason'] = 'manual',
     fullRebuild = false,
   ) => {
+    if (indexStatus.value.isIndexing) return;
     const settingsStore = useSettingsStore();
     const knowledgeCopilotConfig = settingsStore.config.knowledgeCopilot;
-    const embeddingModel = String(knowledgeCopilotConfig.embeddingModel || '');
+    const embeddingModel = embeddingIdentity(settingsStore);
     const embeddingSource = settingsStore.config.aiSources.sources.find(
       source => source.id === knowledgeCopilotConfig.embeddingSourceId,
     );
@@ -248,7 +247,8 @@ export const useKnowledgeCopilotStore = defineStore('knowledgeCopilot', () => {
           || !Number.isFinite(actualTotalChunks)
           || actualTotalChunks < 0;
 
-        effectiveFullRebuild = hasInvalidStatus
+        if (hasInvalidStatus) throw new Error(actualStatus.error || 'Failed to verify index status');
+        effectiveFullRebuild = Boolean(actualStatus.pendingRebuild)
           || hasIncompleteMetadata
           || hasInvalidUnchangedNote
           || actualTotalChunks !== expectedTotalChunks;
@@ -257,13 +257,6 @@ export const useKnowledgeCopilotStore = defineStore('knowledgeCopilot', () => {
           knowledgeCopilotLogger.warn(
             `Incremental index metadata is inconsistent; falling back to a full rebuild: actual=${actualTotalChunks}, expected=${expectedTotalChunks}, invalidStatus=${hasInvalidStatus}, incompleteMetadata=${hasIncompleteMetadata}, invalidUnchangedNote=${hasInvalidUnchangedNote}`,
           );
-        }
-      }
-
-      if (effectiveFullRebuild) {
-        const cleared = await knowledgeCopilotService.clearIndex();
-        if (!cleared.success) {
-          throw new Error(cleared.error || 'Failed to clear index');
         }
       }
 
@@ -278,15 +271,16 @@ export const useKnowledgeCopilotStore = defineStore('knowledgeCopilot', () => {
       if (staleNoteIds.length > 0) {
         await runWithConcurrency(
           staleNoteIds.map((noteId) => async () => {
-            await knowledgeCopilotService.deleteNoteIndex(noteId);
+            const result = await knowledgeCopilotService.deleteNoteIndex(noteId);
+            if (!result.success) throw new Error(result.error || 'Failed to delete note index');
             return noteId;
           }),
           rebuildConcurrency,
         );
       }
 
-      const nextSignatures: Record<string, string> = {};
-      const nextChunkCounts: Record<string, number> = {};
+      const nextSignatures: Record<string, string> = Object.create(null);
+      const nextChunkCounts: Record<string, number> = Object.create(null);
       let cachedTotalChunks = 0;
 
       for (const note of notes) {
@@ -301,10 +295,26 @@ export const useKnowledgeCopilotStore = defineStore('knowledgeCopilot', () => {
         }
       }
 
+      let rebuildId: string | undefined;
+      if (effectiveFullRebuild) {
+        const manifest = Object.fromEntries(notes.filter(note => note.content.trim())
+          .map(note => [note.id, nextSignatures[note.id]]));
+        const stage = await knowledgeCopilotService.beginRebuild(manifest);
+        if (!stage.success || !stage.id || !stage.counts) throw new Error(stage.error || 'Cannot stage index');
+        rebuildId = stage.id;
+        for (const note of notes) {
+          const count = Object.hasOwn(stage.counts, note.id) ? stage.counts[note.id] : 0;
+          if (count > 0 || !note.content.trim()) {
+            nextChunkCounts[note.id] = count;
+            cachedTotalChunks += count;
+          }
+        }
+      }
+
       const notesToReindex = notes.filter((note) => {
         const signature = nextSignatures[note.id];
         if (effectiveFullRebuild) {
-          return true;
+          return nextChunkCounts[note.id] === undefined;
         }
         return previousSignatures[note.id] !== signature;
       });
@@ -328,6 +338,7 @@ export const useKnowledgeCopilotStore = defineStore('knowledgeCopilot', () => {
         notesToReindex.map((note) => async () => {
           try {
             const res = await knowledgeCopilotService.indexNote({
+              rebuildId,
               noteId: note.id,
               noteTitle: note.title,
               content: note.content,
@@ -345,8 +356,9 @@ export const useKnowledgeCopilotStore = defineStore('knowledgeCopilot', () => {
             successCounter.value += 1;
           } catch (error) {
             failCounter.value += 1;
-            delete nextSignatures[note.id];
-            delete nextChunkCounts[note.id];
+            nextSignatures[note.id] = 'retry';
+            nextChunkCounts[note.id] = previousChunkCounts[note.id] ?? 0;
+            cachedTotalChunks += nextChunkCounts[note.id];
             knowledgeCopilotLogger.error(`Failed to index note ${note.id}: ${getErrorMessage(error)}`);
           } finally {
             processedCounter.value += 1;
@@ -356,6 +368,21 @@ export const useKnowledgeCopilotStore = defineStore('knowledgeCopilot', () => {
         rebuildConcurrency,
       );
 
+      if (rebuildId) {
+        if (failCounter.value > 0) {
+          indexStatus.value.lastRebuildResult = successCounter.value || indexStatus.value.skippedNotes
+            ? 'partial-failure' : 'failure';
+          indexStatus.value.lastRebuildDurationMs = Date.now() - rebuildStartedAt;
+          return;
+        }
+        const current = settingsStore.config.knowledgeCopilot;
+        if (embeddingIdentity(settingsStore) !== embeddingModel
+          || current.chunkSize !== chunkSize || current.chunkOverlap !== chunkOverlap) {
+          throw new Error('Index configuration changed');
+        }
+        const committed = await knowledgeCopilotService.commitRebuild(rebuildId, cachedTotalChunks);
+        if (!committed.success) throw new Error(committed.error || 'Cannot publish rebuilt index');
+      }
       const actualStatus = await knowledgeCopilotService.getStatus();
       const actualTotalChunks = Number(actualStatus.totalChunks);
       if (!actualStatus.success || actualStatus.error) {
