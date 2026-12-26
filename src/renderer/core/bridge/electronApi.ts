@@ -309,6 +309,7 @@ export interface SavedImagePayload {
 }
 
 export interface KnowledgeCopilotIndexNotePayload {
+  rebuildId?: string;
   noteId: string;
   noteTitle: string;
   content: string;
@@ -510,6 +511,7 @@ export interface KnowledgeSearchResult {
 }
 
 export interface KnowledgeCopilotStatusResult {
+  pendingRebuild?: boolean;
   success: boolean;
   isInitialized: boolean;
   totalChunks: number;
@@ -968,8 +970,12 @@ export const electronApi = {
     getStatus: (): Promise<KnowledgeCopilotStatusResult> => {
       return electronApi.knowledgeCopilot.getApi().getStatus();
     },
+    beginRebuild: (signatures: Record<string, string>) =>
+      electronApi.knowledgeCopilot.getApi().rebuildIndex({ action: 'begin', signatures }),
+    commitRebuild: (id: string, expected: number) =>
+      electronApi.knowledgeCopilot.getApi().rebuildIndex({ action: 'commit', id, expected }),
     clearIndex: (): Promise<{ success: boolean; error?: string }> => {
-      return electronApi.knowledgeCopilot.getApi().rebuildIndex();
+      return electronApi.knowledgeCopilot.getApi().rebuildIndex({ action: 'clear' });
     },
   },
 

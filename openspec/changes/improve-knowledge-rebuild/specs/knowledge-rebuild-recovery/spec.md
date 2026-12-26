@@ -1,0 +1,12 @@
+## ADDED Requirements
+### Requirement: 可恢复重建
+系统 SHALL 仅在全量重建校验通过后切换索引。
+#### Scenario: 中断
+- **WHEN** 部分笔记失败或退出
+- **THEN** 保留旧表，下一次相同全量任务复用已写入的笔记
+#### Scenario: 增量失败
+- **WHEN** 更新失败
+- **THEN** 下次增量重新尝试该笔记并保留旧分块计数
+#### Scenario: 分块定位
+- **WHEN** 分隔符导致分块长度变化
+- **THEN** 原文截取与分块文本一致

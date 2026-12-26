@@ -1,0 +1,12 @@
+## ADDED Requirements
+### Requirement: 索引一致性
+系统 SHALL 按当前配置访问对应工作区并保护单篇旧索引。
+#### Scenario: 更新失败
+- **WHEN** 生成向量失败
+- **THEN** 保留旧分块
+#### Scenario: 配置变化
+- **WHEN** 更换密钥、来源或工作区
+- **THEN** 更新客户端并按来源判断缓存有效性
+#### Scenario: 清理失败
+- **WHEN** 删除返回失败
+- **THEN** 保留原有同步记录

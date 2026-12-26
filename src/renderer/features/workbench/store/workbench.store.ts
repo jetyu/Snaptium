@@ -5,6 +5,7 @@ import { createLogger } from '@renderer/features/logger';
 import { useSettingsStore } from '@renderer/features/settings';
 import {
   WORKBENCH_LIMITS,
+  normalizeQuestionSource,
   sanitizeWorkbenchSettings,
   type WorkbenchRecommendationFeedbackAction,
   type WorkbenchRecommendationFeedbackEntry,
@@ -46,10 +47,7 @@ function sanitizeQuestionSources(sources?: WorkbenchQuestionSource[]) {
   }
 
   return sources
-    .map((source) => ({
-      noteId: source.noteId.trim(),
-      noteTitle: source.noteTitle.trim(),
-    }))
+    .map(normalizeQuestionSource)
     .filter((source) => source.noteId.length > 0)
     .slice(0, 8);
 }

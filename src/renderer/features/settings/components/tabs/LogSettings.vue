@@ -6,7 +6,7 @@
       <!-- Enable Logging Toggle -->
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.localLogs') }}</p>
+          <p data-setting="label.localLogs" class="setting-label">{{ t('label.localLogs') }}</p>
           <p class="setting-description">{{ t('text.loggingEnabled') }}</p>
         </div>
 
@@ -24,7 +24,7 @@
       <!-- Log Level Select -->
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.logLevel') }}</p>
+          <p data-setting="label.logLevel" class="setting-label">{{ t('label.logLevel') }}</p>
           <p class="setting-description">{{ t('text.logLevelDesc') }}</p>
         </div>
 
@@ -40,7 +40,7 @@
 
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.logAutoClear') }}</p>
+          <p data-setting="label.logAutoClear" class="setting-label">{{ t('label.logAutoClear') }}</p>
           <p class="setting-description">{{ t('text.logAutoClear') }}</p>
         </div>
         <label class="select-shell" :class="{ disabled: !settingsStore.config.privacyLog.enabled }">
@@ -55,7 +55,7 @@
       <!-- Open Log Directory -->
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.logFilePath') }}</p>
+          <p data-setting="label.logFilePath" class="setting-label">{{ t('label.logFilePath') }}</p>
           <p class="setting-description">{{ t('label.logFilePathDescription') }}</p>
         </div>
         <button class="action-button secondary" @click="handleOpenLogDir">
@@ -64,7 +64,7 @@
       </section>
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.diagnosticLog') }}</p>
+          <p data-setting="label.diagnosticLog" class="setting-label">{{ t('label.diagnosticLog') }}</p>
           <p class="setting-description">{{ t('diagnosticLog.exportDescription') }}</p>
         </div>
 

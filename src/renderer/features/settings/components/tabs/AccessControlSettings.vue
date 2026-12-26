@@ -8,7 +8,7 @@
           <!-- Card 1: 访问控制主开关 -->
           <section class="setting-card">
             <div class="setting-copy">
-              <p class="setting-label">{{ t('e2ee.accessControl.title') }}</p>
+              <p data-setting="e2ee.accessControl.title" class="setting-label">{{ t('e2ee.accessControl.title') }}</p>
               <p class="setting-description">{{ AccessControlDescription }}</p>
             </div>
 
@@ -39,7 +39,7 @@
           <!-- Card 2: 启动时锁定访问 -->
           <section class="setting-card">
             <div class="setting-copy">
-              <p class="setting-label">{{ t('e2ee.accessControl.lockOnStartup') }}</p>
+              <p data-setting="e2ee.accessControl.lockOnStartup" class="setting-label">{{ t('e2ee.accessControl.lockOnStartup') }}</p>
               <p class="setting-description">{{ t('e2ee.accessControl.lockOnStartupDesc') || '' }}</p>
             </div>
             <div class="settings-card-actions">
@@ -56,7 +56,7 @@
           <!-- Card 3: 自动锁定超时 -->
           <section class="setting-card">
             <div class="setting-copy">
-              <p class="setting-label">{{ t('e2ee.accessControl.autoLockTimeout') }}</p>
+              <p data-setting="e2ee.accessControl.autoLockTimeout" class="setting-label">{{ t('e2ee.accessControl.autoLockTimeout') }}</p>
               <p class="setting-description">{{ t('e2ee.accessControl.autoLockTimeoutDesc') || '' }}</p>
             </div>
             <div class="settings-card-actions">
@@ -147,6 +147,10 @@ const AccessControlTimeoutOptions: AccessControlOption[] = [
 const { t } = useI18n();
 
 const activeView = ref<AccessControlSubview>('dashboard');
+
+defineExpose({
+  openSearchTarget: handleBack,
+});
 const e2eeState = ref<E2eeStatus | null>(null);
 const AccessControlState = ref<AccessControlStatus | null>(null);
 const AccessControlLoading = ref(false);
