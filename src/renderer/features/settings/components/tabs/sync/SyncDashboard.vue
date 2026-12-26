@@ -2,7 +2,7 @@
   <div class="settings-grid">
     <section class="setting-card">
       <div class="setting-copy">
-        <p class="setting-label">{{ t('label.syncRemoteData') }}</p>
+        <p data-setting="label.syncRemoteData" class="setting-label">{{ t('label.syncRemoteData') }}</p>
         <p class="setting-description">{{ t('text.syncRemoteData') }}</p>
       </div>
       <button
@@ -23,7 +23,7 @@
     <div class="settings-row-grid">
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.syncAutoOnSave') }}</p>
+          <p data-setting="label.syncAutoOnSave" class="setting-label">{{ t('label.syncAutoOnSave') }}</p>
           <p class="setting-description">{{ t('text.syncAutoOnSave') }}</p>
         </div>
         <button
@@ -44,7 +44,7 @@
 
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.syncInterval') }}</p>
+          <p data-setting="label.syncInterval" class="setting-label">{{ t('label.syncInterval') }}</p>
           <p class="setting-description">{{ t('text.syncInterval') }}</p>
         </div>
         <label class="select-shell" :class="{ disabled: isSyncDisabled }">
@@ -64,7 +64,7 @@
 
     <section class="setting-card sync-provider-card">
       <div class="setting-copy sync-provider-copy">
-        <p class="setting-label">{{ t('label.syncTarget') }}</p>
+        <p data-setting="label.syncTarget" class="setting-label">{{ t('label.syncTarget') }}</p>
         <p class="setting-description">{{ selectedProviderDescription }}</p>
       </div>
       <div class="settings-mode-control sync-provider-control">

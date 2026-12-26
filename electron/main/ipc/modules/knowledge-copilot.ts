@@ -11,7 +11,6 @@ import { KNOWLEDGE_COPILOT_CONVERSATION_LIMITS } from '../../../shared/knowledge
 import { builtInAiService } from '../../services/built-in-ai.service.js';
 
 const logger = loggerService.createLogger('Main:KnowledgeCopilotIPC');
-let knowledgeCopilotInitializationPromise: Promise<void> | null = null;
 
 interface ActiveQuestionRequest {
   controller: AbortController;
@@ -23,7 +22,14 @@ const activeTaskRequests = new Map<string, ActiveQuestionRequest>();
 
 const InitializeSchema = z.object({}).optional();
 
+const RebuildSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('clear') }),
+  z.object({ action: z.literal('begin'), signatures: z.record(z.string().min(1), z.string().min(1)) }),
+  z.object({ action: z.literal('commit'), id: z.string().uuid(), expected: z.number().int().nonnegative() }),
+]);
+
 const IndexNoteSchema = z.object({
+  rebuildId: z.string().uuid().optional(),
   noteId: z.string().min(1),
   noteTitle: z.string().min(1),
   content: z.string(),
@@ -77,30 +83,16 @@ const RunTaskSchema = z.object({
   message: 'A task or resumable conversation decision is required',
 });
 
-async function initializeKnowledgeCopilotIndex(force = false): Promise<void> {
-  if (knowledgeCopilotInitializationPromise) {
-    return knowledgeCopilotInitializationPromise;
-  }
-
-  if (!force && knowledgeCopilotIndexService.isReady()) {
-    return;
-  }
-
-  knowledgeCopilotInitializationPromise = (async () => {
-    const config = await aiConfigService.resolveKnowledgeCopilotConfig();
-    await knowledgeCopilotIndexService.initialize(config.workspaceRoot, config.embeddingConfig);
-  })().finally(() => {
-    knowledgeCopilotInitializationPromise = null;
-  });
-
-  return knowledgeCopilotInitializationPromise;
+async function initializeKnowledgeCopilotIndex(): Promise<void> {
+  const config = await aiConfigService.resolveKnowledgeCopilotConfig();
+  await knowledgeCopilotIndexService.initialize(config.workspaceRoot, config.embeddingConfig);
 }
 
 export function registerKnowledgeCopilotHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.KNOWLEDGE_COPILOT_INITIALIZE, async (_event, request) => {
     try {
       InitializeSchema.parse(request);
-      await initializeKnowledgeCopilotIndex(true);
+      await initializeKnowledgeCopilotIndex();
       return { success: true };
     } catch (error) {
       const message = getErrorMessage(builtInAiService.toUserFacingError(error));
@@ -323,6 +315,7 @@ export function registerKnowledgeCopilotHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.KNOWLEDGE_COPILOT_GET_STATUS, async () => {
     try {
+      await initializeKnowledgeCopilotIndex();
       const status = await knowledgeCopilotIndexService.getStatus();
       return { success: true, ...status };
     } catch (error) {
@@ -332,10 +325,15 @@ export function registerKnowledgeCopilotHandlers(): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.KNOWLEDGE_COPILOT_REBUILD_INDEX, async () => {
+  ipcMain.handle(IPC_CHANNELS.KNOWLEDGE_COPILOT_REBUILD_INDEX, async (_event, request) => {
     try {
+      const command = RebuildSchema.parse(request);
       await initializeKnowledgeCopilotIndex();
-      await knowledgeCopilotIndexService.clear();
+      if (command.action === 'begin') {
+        return { success: true, ...await knowledgeCopilotIndexService.beginRebuild(command.signatures) };
+      }
+      if (command.action === 'commit') await knowledgeCopilotIndexService.commitRebuild(command.id, command.expected);
+      else await knowledgeCopilotIndexService.clear();
       return { success: true };
     } catch (error) {
       const message = getErrorMessage(error);

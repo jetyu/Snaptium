@@ -5,7 +5,7 @@
     <div class="settings-grid">
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.softwareAutoUpdate') }}</p>
+          <p data-setting="label.softwareAutoUpdate" class="setting-label">{{ t('label.softwareAutoUpdate') }}</p>
           <p class="setting-description">{{ t('text.softwareAutoUpdate') }}</p>
         </div>
         <button type="button" class="startup-switch" :class="{ enabled: settingsStore.config.softwareUpdate.autoCheck }"
@@ -22,7 +22,7 @@
       <div class="settings-row-grid">
         <section class="setting-card">
           <div class="setting-copy">
-            <p class="setting-label">{{ t('label.updateCheckInterval') }}</p>
+            <p data-setting="label.updateCheckInterval" class="setting-label">{{ t('label.updateCheckInterval') }}</p>
             <p class="setting-description">{{ t('text.updateCheckInterval') }}</p>
           </div>
           <div class="number-input-container">
@@ -33,7 +33,7 @@
 
         <section class="setting-card">
           <div class="setting-copy">
-            <p class="setting-label">{{ t('label.updateChannel') }}</p>
+            <p data-setting="label.updateChannel" class="setting-label">{{ t('label.updateChannel') }}</p>
             <p class="setting-description">{{ t('text.updateChannel') }}</p>
           </div>
           <label class="select-shell">

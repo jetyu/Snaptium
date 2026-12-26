@@ -6,7 +6,7 @@
       <div v-if="activeView === 'dashboard'" class="settings-grid">
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.knowledgeCopilot') }}</p>
+          <p data-setting="label.knowledgeCopilot" class="setting-label">{{ t('label.knowledgeCopilot') }}</p>
           <p class="setting-description">{{ t('text.knowledgeCopilot') }}</p>
         </div>
 
@@ -23,7 +23,7 @@
 
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.knowledgeCopilotEmbeddingModel') }}</p>
+          <p data-setting="label.knowledgeCopilotEmbeddingModel" class="setting-label">{{ t('label.knowledgeCopilotEmbeddingModel') }}</p>
           <p class="setting-description">{{ embeddingSources.length === 0
             ? t('text.aiModelUnavailable')
             : t('text.knowledgeCopilotEmbeddingModel') }}</p>
@@ -44,7 +44,7 @@
 
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.knowledgeCopilotRerankerSource') }}</p>
+          <p data-setting="label.knowledgeCopilotRerankerSource" class="setting-label">{{ t('label.knowledgeCopilotRerankerSource') }}</p>
           <p class="setting-description">{{ rerankerSources.length === 0
             ? t('text.aiModelUnavailable')
             : t('text.knowledgeCopilotRerankerSource') }}</p>
@@ -66,7 +66,7 @@
 
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.knowledgeCopilotTopK') }}</p>
+          <p data-setting="label.knowledgeCopilotTopK" class="setting-label">{{ t('label.knowledgeCopilotTopK') }}</p>
           <p class="setting-description">{{ t('text.knowledgeCopilotTopK') }}</p>
         </div>
         <div class="number-input-container">
@@ -78,7 +78,7 @@
 
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.knowledgeCopilotSimilarityThreshold') }}</p>
+          <p data-setting="label.knowledgeCopilotSimilarityThreshold" class="setting-label">{{ t('label.knowledgeCopilotSimilarityThreshold') }}</p>
           <p class="setting-description">{{ t('text.knowledgeCopilotSimilarityThreshold') }}</p>
         </div>
         <div class="number-input-container">
@@ -163,6 +163,12 @@ const KnowledgeCopilotSettingsLogger = createLogger('KnowledgeCopilotSettings');
 type KnowledgeCopilotSettingsView = 'dashboard' | 'knowledgeCopilot-index-settings';
 
 const activeView = ref<KnowledgeCopilotSettingsView>('dashboard');
+
+defineExpose({
+  openSearchTarget(nested: boolean): void {
+    activeView.value = nested ? 'knowledgeCopilot-index-settings' : 'dashboard';
+  },
+});
 
 const pageTitle = computed(() => activeView.value === 'knowledgeCopilot-index-settings'
   ? t('label.knowledgeCopilotIndexSettings')

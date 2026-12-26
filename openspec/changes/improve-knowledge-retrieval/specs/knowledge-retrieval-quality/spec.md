@@ -1,0 +1,12 @@
+## ADDED Requirements
+### Requirement: 检索质量
+系统 SHALL 支持混合召回、可核验引用和连续上下文。
+#### Scenario: 关键词
+- **WHEN** 标题精确匹配且通过阈值
+- **THEN** 参与排序且不重复返回相同分块
+#### Scenario: 点击引用
+- **WHEN** 原文与分块一致
+- **THEN** 跳到对应位置
+#### Scenario: 长会话
+- **WHEN** 待总结历史超过最近上下文窗口
+- **THEN** 保留全部待总结内容且不改变工具审批规则

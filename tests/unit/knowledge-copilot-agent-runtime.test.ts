@@ -201,6 +201,24 @@ beforeEach(() => {
 });
 
 describe('Knowledge Agent runtime safety', () => {
+  it('deduplicates repeated search sources and retains the latest evidence decision', async () => {
+    mocks.assessEvidence.mockReturnValueOnce({ sufficient: true }).mockReturnValueOnce({ sufficient: false });
+    mocks.agentInvoke.mockImplementation(async (_input, tools) => {
+      const search = findTool(tools, 'searchKnowledgeBase');
+      await search.invoke({ query: 'first' });
+      await search.invoke({ query: 'follow-up' });
+      const response = await findTool(tools, 'updateNote').invoke({
+        noteId: 'note-1', content: 'Updated', reason: 'Requested',
+      });
+      expect(JSON.parse(response)).toMatchObject({ success: false });
+      return { messages: [{ content: 'Insufficient evidence' }] };
+    });
+    const result = await runKnowledgeCopilotTask('Check again', { writeMode: 'auto' });
+    expect(mocks.searchKnowledgeBase).toHaveBeenCalledTimes(2);
+    expect(result.sources).toHaveLength(1);
+    expect(mocks.writeContent).not.toHaveBeenCalled();
+  });
+
   it('preserves evidence and write mode across an HITL resume', async () => {
     let invocation = 0;
     mocks.agentInvoke.mockImplementation(async (_input, tools) => {

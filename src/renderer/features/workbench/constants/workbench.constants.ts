@@ -1,3 +1,5 @@
+import { hashText } from '@renderer/core/utils/text.utils';
+
 export const WORKBENCH_MODULE_IDS = [
   'recentActivity',
   'recentQuestions',
@@ -32,6 +34,31 @@ export interface WorkbenchQuestionEntry {
 export interface WorkbenchQuestionSource {
   noteId: string;
   noteTitle: string;
+  location?: { startPos: number; endPos: number; contentHash: string };
+}
+
+export function normalizeQuestionSource(source: Partial<WorkbenchQuestionSource>): WorkbenchQuestionSource {
+  const result: WorkbenchQuestionSource = {
+    noteId: String(source.noteId ?? '').trim(),
+    noteTitle: String(source.noteTitle ?? '').trim(),
+  };
+  const location = source.location;
+  if (location && Number.isSafeInteger(location.startPos) && Number.isSafeInteger(location.endPos)
+    && location.startPos >= 0 && location.endPos > location.startPos
+    && typeof location.contentHash === 'string' && /^[a-f0-9]{8}$/.test(location.contentHash)) {
+    const { startPos, endPos, contentHash } = location;
+    result.location = { startPos, endPos, contentHash };
+  }
+  return result;
+}
+
+export function resolveQuestionLocation(source: WorkbenchQuestionSource, content: string) {
+  if (!source.location) return;
+  const { startPos, endPos, contentHash } = source.location;
+  if (endPos > content.length || hashText(content.slice(startPos, endPos)) !== contentHash) return;
+  const from = content.slice(0, startPos).replace(/\r\n/g, '\n').length;
+  const to = from + content.slice(startPos, endPos).replace(/\r\n/g, '\n').length;
+  return { from, to, line: content.slice(0, startPos).split('\n').length };
 }
 
 export type WorkbenchQuestionMode = 'ask' | 'agent-task';
@@ -370,10 +397,7 @@ function sanitizeRecentQuestions(value: unknown, limit: number = WORKBENCH_LIMIT
         ? normalized.sources
             .map((source) => {
               const normalizedSource = (source ?? {}) as Partial<WorkbenchQuestionSource>;
-              return {
-                noteId: String(normalizedSource.noteId ?? '').trim(),
-                noteTitle: String(normalizedSource.noteTitle ?? '').trim(),
-              };
+              return normalizeQuestionSource(normalizedSource);
             })
             .filter((source) => source.noteId.length > 0)
         : [];

@@ -23,7 +23,7 @@ import { buildAgentSystemPrompt } from '../../prompts/index.js';
 import { buildKnowledgeConversationSummaryPrompt } from '../../prompts/index.js';
 import { $t } from '../../utils/i18n.js';
 import { KNOWLEDGE_COPILOT_CONVERSATION_LIMITS, type KnowledgeCopilotConversationContext } from '../../../shared/knowledge-copilot.constants.js';
-import { formatKnowledgeCopilotConversationContext, getKnowledgeCopilotSummaryCandidates } from './knowledge-copilot-conversation-context.service.js';
+import { formatKnowledgeCopilotConversationHistory, formatKnowledgeCopilotConversationContext, getKnowledgeCopilotSummaryCandidates } from './knowledge-copilot-conversation-context.service.js';
 import { understandKnowledgeCopilotImage } from './knowledge-copilot-image.service.js';
 
 const AGENT_TOOL_CONTENT_LIMIT = 1800;
@@ -812,10 +812,13 @@ export async function runKnowledgeCopilotTask(
     if (summaryCandidates.length > 0) {
       const summarized = await llm.invoke([
         new HumanMessage(buildKnowledgeConversationSummaryPrompt()),
-        new HumanMessage([conversationSummary, formatKnowledgeCopilotConversationContext({ turns: summaryCandidates })].filter(Boolean).join('\n\n')),
+        new HumanMessage([conversationSummary, formatKnowledgeCopilotConversationHistory(summaryCandidates)].filter(Boolean).join('\n\n')),
       ], { signal: options.signal });
-      conversationSummary = summarized.text.trim().slice(0, KNOWLEDGE_COPILOT_CONVERSATION_LIMITS.SUMMARY_LENGTH) || conversationSummary;
-      conversationSummaryUpToQuestionId = summaryCandidates[summaryCandidates.length - 1]?.id ?? conversationSummaryUpToQuestionId;
+      const summary = summarized.text.trim().slice(0, KNOWLEDGE_COPILOT_CONVERSATION_LIMITS.SUMMARY_LENGTH);
+      if (summary) {
+        conversationSummary = summary;
+        conversationSummaryUpToQuestionId = summaryCandidates[summaryCandidates.length - 1].id;
+      }
     }
   } catch (error) {
     if (runtimeSession) {

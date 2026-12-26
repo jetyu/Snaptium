@@ -9,7 +9,7 @@
 
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.editorFontSize') }}</p>
+          <p data-setting="label.editorFontSize" class="setting-label">{{ t('label.editorFontSize') }}</p>
           <p class="setting-description">{{ t('text.editorFontSize') }}</p>
         </div>
         <div class="number-input-container">
@@ -21,7 +21,7 @@
       <!-- Editor Font -->
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.editorFont') }}</p>
+          <p data-setting="label.editorFont" class="setting-label">{{ t('label.editorFont') }}</p>
           <p class="setting-description">{{ t('text.editorFont') }}</p>
         </div>
         <label class="select-shell">
@@ -35,7 +35,7 @@
       <!-- Line Numbers -->
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.showLineNumbers') }}</p>
+          <p data-setting="label.showLineNumbers" class="setting-label">{{ t('label.showLineNumbers') }}</p>
           <p class="setting-description">{{ t('text.showLineNumbers ') }}</p>
         </div>
         <button type="button" class="startup-switch" :class="{ enabled: settingsStore.config.editor.showLineNumbers }"
@@ -53,7 +53,7 @@
       <!-- Word Wrap -->
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.wordWrap') }}</p>
+          <p data-setting="label.wordWrap" class="setting-label">{{ t('label.wordWrap') }}</p>
           <p class="setting-description">{{ t('text.wordWrap') }}</p>
         </div>
         <button type="button" class="startup-switch" :class="{ enabled: settingsStore.config.editor.wordWrap }"
@@ -71,7 +71,7 @@
       <!-- Code Folding -->
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.codeFolding') }}</p>
+          <p data-setting="label.codeFolding" class="setting-label">{{ t('label.codeFolding') }}</p>
           <p class="setting-description">{{ t('text.codeFolding') }}</p>
         </div>
         <button type="button" class="startup-switch" :class="{ enabled: settingsStore.config.editor.codeFolding }"
@@ -89,7 +89,7 @@
       <!-- Highlight Active Line -->
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('text.highlightActiveLine') }}</p>
+          <p data-setting="text.highlightActiveLine" class="setting-label">{{ t('text.highlightActiveLine') }}</p>
           <p class="setting-description">{{ t('text.highlightActiveLine') }}</p>
         </div>
         <button type="button" class="startup-switch" :class="{ enabled: settingsStore.config.editor.highlightActiveLine }"
@@ -108,7 +108,7 @@
       <!-- Bracket Matching -->
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.bracketMatching') }}</p>
+          <p data-setting="label.bracketMatching" class="setting-label">{{ t('label.bracketMatching') }}</p>
           <p class="setting-description">{{ t('text.bracketMatching') }}</p>
         </div>
         <button type="button" class="startup-switch" :class="{ enabled: settingsStore.config.editor.bracketMatching }"
@@ -126,7 +126,7 @@
       <!-- Auto Close Brackets -->
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.autoCloseBrackets') }}</p>
+          <p data-setting="label.autoCloseBrackets" class="setting-label">{{ t('label.autoCloseBrackets') }}</p>
           <p class="setting-description">{{ t('text.autoCloseBrackets') }}</p>
         </div>
         <button type="button" class="startup-switch" :class="{ enabled: settingsStore.config.editor.autoCloseBrackets }"
@@ -144,7 +144,7 @@
       <!-- Auto Indent -->
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.autoIndent') }}</p>
+          <p data-setting="label.autoIndent" class="setting-label">{{ t('label.autoIndent') }}</p>
           <p class="setting-description">{{ t('text.autoIndent') }}</p>
         </div>
         <button type="button" class="startup-switch" :class="{ enabled: settingsStore.config.editor.autoIndent }"
@@ -162,7 +162,7 @@
       <!-- Show Status Bar -->
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.showStatusBar') }}</p>
+          <p data-setting="label.showStatusBar" class="setting-label">{{ t('label.showStatusBar') }}</p>
           <p class="setting-description">{{ t('text.showStatusBar') }}</p>
         </div>
         <button type="button" class="startup-switch" :class="{ enabled: settingsStore.config.editor.showStatusBar }"

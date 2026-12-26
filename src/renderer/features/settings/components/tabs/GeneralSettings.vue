@@ -5,7 +5,7 @@
     <div class="settings-grid">
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.autoStartUp') }}</p>
+          <p data-setting="label.autoStartUp" class="setting-label">{{ t('label.autoStartUp') }}</p>
           <p class="setting-description">{{ t('text.autoStartup') }}</p>
         </div>
         <button type="button" class="startup-switch" :class="{ enabled: settingsStore.config.general.autoStartup }"
@@ -20,7 +20,7 @@
       </section>
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.language') }}</p>
+          <p data-setting="label.language" class="setting-label">{{ t('label.language') }}</p>
           <p class="setting-description">{{ t('text.UIDisplayLanguage') }}</p>
         </div>
         <label class="select-shell">
@@ -33,7 +33,7 @@
       </section>
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.startupDefaultView') }}</p>
+          <p data-setting="label.startupDefaultView" class="setting-label">{{ t('label.startupDefaultView') }}</p>
           <p class="setting-description">{{ t('text.startupDefaultView') }}</p>
         </div>
         <label class="select-shell">
@@ -46,7 +46,7 @@
 
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.themeMode') }}</p>
+          <p data-setting="label.themeMode" class="setting-label">{{ t('label.themeMode') }}</p>
           <p class="setting-description">{{ t('text.themeMode') }}</p>
         </div>
         <label class="select-shell">
@@ -60,7 +60,7 @@
 
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.themeAccent') }}</p>
+          <p data-setting="label.themeAccent" class="setting-label">{{ t('label.themeAccent') }}</p>
           <p class="setting-description">{{ t('text.themeAccent') }}</p>
         </div>
         <label class="select-shell">
@@ -75,7 +75,7 @@
       </section>
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.appUIFont') }}</p>
+          <p data-setting="label.appUIFont" class="setting-label">{{ t('label.appUIFont') }}</p>
           <p class="setting-description">{{ t('text.appUIFont') }}</p>
         </div>
         <label class="select-shell">
@@ -89,7 +89,7 @@
 
       <section class="setting-card">
         <div class="setting-copy">
-          <p class="setting-label">{{ t('label.windowCloseAction') }}</p>
+          <p data-setting="label.windowCloseAction" class="setting-label">{{ t('label.windowCloseAction') }}</p>
           <p class="setting-description">{{ windowCloseActionDescription }}</p>
         </div>
         <label class="select-shell">

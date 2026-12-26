@@ -2,7 +2,7 @@
   <div class="settings-grid settings-fade-in">
     <section class="setting-card">
       <div class="setting-copy">
-        <p class="setting-label">{{ t('label.knowledgeCopilotAutoIndex') }}</p>
+        <p data-setting="label.knowledgeCopilotAutoIndex" class="setting-label">{{ t('label.knowledgeCopilotAutoIndex') }}</p>
         <p class="setting-description">{{ t('text.knowledgeCopilotAutoIndex') }}</p>
       </div>
 
@@ -22,7 +22,7 @@
 
     <section class="setting-card">
       <div class="setting-copy">
-        <p class="setting-label">{{ t('label.knowledgeCopilotIndexOnSave') }}</p>
+        <p data-setting="label.knowledgeCopilotIndexOnSave" class="setting-label">{{ t('label.knowledgeCopilotIndexOnSave') }}</p>
         <p class="setting-description">{{ t('text.knowledgeCopilotIndexOnSave') }}</p>
       </div>
 
@@ -42,7 +42,7 @@
 
     <section class="setting-card">
       <div class="setting-copy">
-        <p class="setting-label">{{ t('label.knowledgeCopilotRebuildConcurrency') }}</p>
+        <p data-setting="label.knowledgeCopilotRebuildConcurrency" class="setting-label">{{ t('label.knowledgeCopilotRebuildConcurrency') }}</p>
         <p class="setting-description">
           {{ t('text.knowledgeCopilotRebuildConcurrency') }}
         </p>
@@ -60,7 +60,7 @@
 
     <section class="setting-card">
       <div class="setting-copy">
-        <p class="setting-label">{{ t('label.knowledgeCopilotChunkSize') }}</p>
+        <p data-setting="label.knowledgeCopilotChunkSize" class="setting-label">{{ t('label.knowledgeCopilotChunkSize') }}</p>
         <p class="setting-description">{{ t('text.knowledgeCopilotChunkSize') }}</p>
       </div>
       <div class="number-input-container">
@@ -73,7 +73,7 @@
 
     <section class="setting-card">
       <div class="setting-copy">
-        <p class="setting-label">{{ t('label.knowledgeCopilotChunkOverlap') }}</p>
+        <p data-setting="label.knowledgeCopilotChunkOverlap" class="setting-label">{{ t('label.knowledgeCopilotChunkOverlap') }}</p>
         <p class="setting-description">{{ t('text.knowledgeCopilotChunkOverlap') }}</p>
       </div>
       <div class="number-input-container">
