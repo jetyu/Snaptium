@@ -5,6 +5,7 @@
  */
 
 import { defineStore } from 'pinia';
+import { hashText } from '@renderer/core/utils/text.utils';
 import { ref } from 'vue';
 import { knowledgeCopilotService } from '../services/knowledge-copilot.service';
 import { createLogger } from '@renderer/features/logger';
@@ -53,15 +54,6 @@ interface StatusCachePayload {
 }
 
 const STATUS_CACHE_TTL_MS = 12_000;
-
-function hashText(value: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < value.length; i += 1) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(8, '0');
-}
 
 function embeddingIdentity(settings: ReturnType<typeof useSettingsStore>): string {
   const { embeddingSourceId, embeddingModel } = settings.config.knowledgeCopilot;

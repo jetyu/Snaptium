@@ -67,7 +67,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import type { EditorView } from '@codemirror/view';
+import { EditorView } from '@codemirror/view';
+import { resolveQuestionLocation, type WorkbenchQuestionSource } from '@renderer/features/workbench/constants/workbench.constants';
 import { compileMarkdown } from '@renderer/core/markdown/markdownRenderer';
 import WorkspaceSidebar from '@renderer/features/workspace/components/WorkspaceSidebar.vue';
 import NotebookDashboard from '@renderer/features/workspace/components/NotebookDashboard.vue';
@@ -341,8 +342,28 @@ async function bindScrollListeners() {
 }
 
 function handleWorkspaceSearchJump(event: Event) {
-  const customEvent = event as CustomEvent<{ match?: { line?: number }; title?: string }>;
+  const customEvent = event as CustomEvent<{ match?: { line?: number }; title?: string; source?: WorkbenchQuestionSource }>;
   const editorApi = editorPaneRef.value?.getEditorApi();
+  const source = customEvent.detail?.source;
+  if (source) {
+    const note = activeNote.value;
+    if (!note || note.id !== source.noteId) return;
+    const location = resolveQuestionLocation(source, note.content);
+    if (!location) return;
+    const { from, to, line } = location;
+    const view = editorApi?.view;
+    if (view && !isActiveNoteReadMode.value && view.state.doc.toString() === note.content.replace(/\r\n/g, '\n')) {
+      view.dispatch({
+        selection: { anchor: from, head: to },
+        effects: EditorView.scrollIntoView(from, { y: 'center' }),
+      });
+      view.focus();
+    }
+    activeSourceLine.value = line;
+    setIgnorePreviewScroll();
+    previewPaneRef.value?.scrollToSourceLine(line, 'smooth');
+    return;
+  }
   if (!editorApi || customEvent.detail?.match?.line == null) {
     return;
   }

@@ -1,6 +1,15 @@
 ### v2.2.13 - 2026-12-26
 #### New
-* Search Preferences by setting name, category, or common alias. Click a result or select it with the arrow keys and press Enter to jump to the setting and briefly highlight it.
+* Added settings search in Preferences.
+* Added citation navigation and resumable index rebuilds to Knowledge Copilot.
+#### Improvements
+* Improved hybrid search and follow-up answers in Knowledge Copilot.
+* Kept the existing index available during full rebuilds.
+#### Fixes
+* Fixed missing search results after failed index updates.
+* Fixed incorrect search results after switching workspaces.
+* Fixed embedding provider and API key changes not taking effect.
+* Restored missing translations.
 
 ### v2.2.12 - 2026-11-24
 This update optimizes details and user experience.

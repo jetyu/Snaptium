@@ -375,6 +375,7 @@ import type {
   KnowledgeCopilotWriteProposal,
   KnowledgeSearchResult,
 } from '@renderer/core/bridge/electronApi';
+import { hashText } from '@renderer/core/utils/text.utils';
 import type { WorkbenchQuestionEntry, WorkbenchQuestionSource } from '@renderer/features/workbench/constants/workbench.constants';
 import { KNOWLEDGE_COPILOT_CONVERSATION_LIMITS, type KnowledgeCopilotConversationContext } from '@shared/knowledge-copilot.constants';
 import { useSearch } from '../composables/useSearch';
@@ -713,6 +714,11 @@ function buildQuestionSources(results: KnowledgeSearchResult[]): WorkbenchQuesti
     sourceMap.set(noteId, {
       noteId,
       noteTitle: result.noteTitle || t('common.untitledNote'),
+      location: {
+        startPos: result.chunk.startPos,
+        endPos: result.chunk.endPos,
+        contentHash: hashText(result.chunk.content),
+      },
     });
   });
 
@@ -1387,19 +1393,19 @@ async function runAgentTaskQuestion(query: string): Promise<void> {
   }
 }
 
-async function openNoteResult(noteId: string, title?: string): Promise<void> {
+async function openNoteResult(noteId: string, title?: string, source?: WorkbenchQuestionSource): Promise<void> {
   await appShellStore.setActiveMainView('workspace');
   selectNote(noteId);
 
   setTimeout(() => {
     window.dispatchEvent(new CustomEvent('workspace-search-jump', {
-      detail: { noteId, title },
+      detail: { noteId, title, source },
     }));
   }, 100);
 }
 
 function openSourceNote(source: WorkbenchQuestionSource): void {
-  void openNoteResult(source.noteId, source.noteTitle);
+  void openNoteResult(source.noteId, source.noteTitle, source);
 }
 
 function selectThread(thread: QuestionThread): void {

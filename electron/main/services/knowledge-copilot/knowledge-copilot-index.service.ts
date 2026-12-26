@@ -12,6 +12,7 @@ import type { AiProvider } from '../../../shared/ai-provider.constants.js';
 const logger = loggerService.createLogger('Main:KnowledgeCopilotIndexService');
 
 interface SnaptiumVectorFilter {
+  keywords?: string;
   noteId?: string;
   threshold?: number;
 }
@@ -78,7 +79,7 @@ class SnaptiumLanceVectorStore extends VectorStore {
     k: number,
     filter?: SnaptiumVectorFilter,
   ): Promise<Array<[DocumentInterface, number]>> {
-    const results = await this.storage.search(query, k, filter?.threshold ?? 0);
+    const results = await this.storage.search(query, k, filter?.threshold ?? 0, filter?.keywords);
     return results
       .filter((result) => !filter?.noteId || result.noteId === filter.noteId)
       .map((result) => [
@@ -355,7 +356,7 @@ class KnowledgeCopilotIndexService {
     const matches = await this.vectorStore.similaritySearchWithScore(
       query,
       candidateTopK,
-      { threshold: similarityThreshold },
+      { threshold: similarityThreshold, keywords: query },
     );
     const candidates: SearchResultItem[] = matches.map(([document, score]) => ({
       chunk: {
@@ -382,7 +383,7 @@ class KnowledgeCopilotIndexService {
       });
       const rerankedDocuments = await reranker.compressDocuments(
         candidates.map((candidate, index) => new Document({
-          pageContent: candidate.chunk.content,
+          pageContent: [candidate.noteTitle, candidate.chunk.content].filter(Boolean).join('\n'),
           metadata: { candidateIndex: index },
         })),
         query,

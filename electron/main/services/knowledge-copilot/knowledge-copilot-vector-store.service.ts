@@ -49,6 +49,33 @@ function hasToArray(value: unknown): value is { toArray(): unknown[] } {
   return typeof value === 'object' && value !== null && 'toArray' in value && typeof value.toArray === 'function';
 }
 
+const wordSegmenter = new Intl.Segmenter('zh', { granularity: 'word' });
+
+function queryTerms(phrase: string): string[] {
+  if (!phrase || phrase.length > 256) return [];
+  const terms = new Set<string>();
+  for (const token of phrase.match(/[\p{L}\p{N}_-]+/gu) ?? []) {
+    if (token.length > 1) terms.add(token);
+    if (/\p{Script=Han}/u.test(token) && token.length > 3) {
+      for (const { segment, isWordLike } of wordSegmenter.segment(token)) {
+        if (isWordLike && segment.length > 1) terms.add(segment);
+      }
+    }
+    if (terms.size >= 5) break;
+  }
+  return [...terms].slice(0, 5);
+}
+
+function keywordRank(row: SearchChunkResult, phrase: string, terms: string[]): number {
+  const title = String(row.noteTitle ?? '').trim().toLowerCase();
+  const body = String(row.content ?? '').toLowerCase();
+  if (title === phrase) return 1;
+  if (title.includes(phrase)) return 0.3;
+  if (body.includes(phrase)) return 0.2;
+  return terms.reduce((sum, term) => sum + (title.includes(term) ? 0.2 : body.includes(term) ? 0.1 : 0), 0)
+    / Math.max(1, terms.length);
+}
+
 const primary = 'knowledge_copilot_chunks';
 const alternate = 'knowledge_copilot_chunks_next';
 const stateSchema = z.object({
@@ -236,7 +263,7 @@ export class VectorStoreService {
    * @param {number} threshold - Similarity threshold (0-1)
    * @returns {Promise<Array<Object>>} Array of search results
    */
-  async search(queryEmbedding: number[], topK = 5, threshold = 0.0): Promise<SearchChunkResult[]> {
+  async search(queryEmbedding: number[], topK = 5, threshold = 0.0, keywords = ''): Promise<SearchChunkResult[]> {
     if (!this.isInitialized || !this.table) {
       logger.warn('No table available for search');
       return [];
@@ -246,7 +273,8 @@ export class VectorStoreService {
       logger.debug(`Searching with topK=${topK}, threshold=${threshold}`);
 
       // LanceDB's shipped type definitions lag behind runtime API here.
-      const query = this.table.search(queryEmbedding) as unknown as ExecutableQuery;
+      const table = this.table;
+      const query = table.search(queryEmbedding) as unknown as ExecutableQuery;
       const results = await query.limit(topK * 2).execute();
 
       logger.debug(
@@ -266,7 +294,26 @@ export class VectorStoreService {
         resultsArray = results as LanceSearchRow[];
       }
 
-      logger.debug(`Results array length: ${resultsArray.length}`);
+      const phrase = keywords.trim().toLowerCase();
+      const terms = queryTerms(phrase);
+      if (phrase && phrase.length <= 256) {
+        const literal = (value: string) => `'${value.replace(/'/g, "''")}'`;
+        const exactTitle = `lower(noteTitle) = ${literal(phrase)}`;
+        const clauses: string[] = [];
+        for (const term of terms) {
+          clauses.push(`strpos(lower(noteTitle), ${literal(term)}) > 0`,
+            `strpos(lower(content), ${literal(term)}) > 0`);
+        }
+        try {
+          const filters = clauses.length ? [exactTitle, clauses.join(' OR ')] : [exactTitle];
+          const matches = (await Promise.all(filters.map(filter =>
+            table.vectorSearch(queryEmbedding).where(filter).limit(topK * 2).toArray(),
+          ))).flat();
+          for (const row of matches) resultsArray.push({ ...row, id: String(row.id), _distance: Number(row._distance) });
+        } catch (error) {
+          logger.warn(`Keyword search failed: ${getErrorMessage(error)}`);
+        }
+      }
 
       const withScores: SearchChunkResult[] = resultsArray.map((result) => ({
         ...result,
@@ -292,9 +339,13 @@ export class VectorStoreService {
 
       const effectiveThreshold = Math.max(0, Math.min(1, threshold));
 
-      const filtered = uniqueResults
-        .filter(result => result.score >= effectiveThreshold)
-        .slice(0, topK);
+      const ranked = uniqueResults.filter(result => result.score >= effectiveThreshold);
+      if (phrase) {
+        // Keep lexical boosts out of the evidence scores used by Agent write checks.
+        const ranks = new Map(ranked.map(row => [row.id, row.score + keywordRank(row, phrase, terms)]));
+        ranked.sort((a, b) => (ranks.get(b.id) ?? 0) - (ranks.get(a.id) ?? 0));
+      }
+      const filtered = ranked.slice(0, topK);
 
       logger.debug(
         `After threshold filter (requested=${threshold}, effective=${effectiveThreshold}): ${filtered.length} results`

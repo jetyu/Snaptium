@@ -81,6 +81,38 @@ it('keeps the active table searchable, resumes after restart and publishes only 
   }
 });
 
+it('recalls exact titles and body phrases beyond vector top K without inflating evidence', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'snaptium-ranking-'));
+  const store = new VectorStoreService();
+  try {
+    await store.initialize(root);
+    const rows = [
+      ['one', 'other', 'unrelated', 0],
+      ['two', 'other', 'unrelated', 0.1],
+      ['three', 'other', 'unrelated', 0.2],
+      ['target', "Jet's 笔记", '关于云同步的说明', 0.4],
+    ] as const;
+    for (const [id, noteTitle, content, distance] of rows) {
+      await store.addChunks([{ id, noteId: id, noteTitle, content, vector: [1, distance] }]);
+    }
+    const search = (phrase: string, k = 1, threshold = 0) => store.search([1, 0], k, threshold, phrase);
+    expect((await search(''))[0].id).toBe('one');
+    for (const phrase of ["JET'S 笔记", '云同步', '笔记']) {
+      const [hit] = await search(phrase);
+      expect(hit.id).toBe('target');
+      expect(hit.score).toBeCloseTo(1 / 1.16);
+    }
+    expect((await search('云同步', 1, 0.95))[0].id).toBe('one');
+    expect((await search('云同步', 5)).filter(hit => hit.id === 'target')).toHaveLength(1);
+    expect((await search('missing'))[0].id).toBe('one');
+    await store.addChunks([{ id: 'sync', noteId: 'sync', noteTitle: '同步设置', content: '步骤', vector: [1, 0.15] }]);
+    expect((await search('云同步怎么用？'))[0].id).toBe('sync');
+  } finally {
+    await store.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 it('replaces only the selected note and preserves existing rows on failure', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'snaptium-index-'));
   const store = new VectorStoreService();
