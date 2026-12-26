@@ -48,8 +48,8 @@
     "@mdit/plugin-katex": "^0.25.2",
     "apache-arrow": "^18.1.0",
     "argon2": "^0.44.0",
-    "electron-updater": "^6.8.9",
-    "langchain": "^1.5.10",
+    "electron-updater": "^6.8.12",
+    "langchain": "1.5.10",
     "webdav": "^5.10.0",
     "yarle-evernote-to-md": "^6.17.0",
     "zod": "^4.6.6"
@@ -73,7 +73,7 @@
     "concurrently": "^10.0.5",
     "dompurify": "^3.4.17",
     "electron": "^43.8.1",
-    "electron-builder": "^26.15.3",
+    "electron-builder": "^26.18.1",
     "eslint": "^10.9.0",
     "eslint-plugin-vue": "^10.10.0",
     "globals": "^17.11.0",
@@ -242,7 +242,7 @@
     "dmg-license": "^1.0.11"
   },
   "overrides": {
-    "minimatch@>=7.0.0 <11.0.1": "^11.0.1",
+    "minimatch@>=7.0.0 <11.0.8": "^11.0.8",
     "katex": "$katex",
     "@mapbox/node-pre-gyp": "^2.0.3",
     "yarle-evernote-to-md": {
@@ -253,6 +253,19 @@
       "utimes": {
         "@mapbox/node-pre-gyp": "^2.0.3"
       }
+    },
+    "app-builder-lib": {
+      "semver": "^7.8.6",
+      "tar": "^8.2.1"
+    },
+    "electron-updater": {
+      "semver": "^7.8.6"
+    },
+    "jsdom": {
+      "parse5": "^8.1.1"
+    },
+    "@electron/rebuild": {
+      "node-gyp": "^13.2.0"
     }
   }
 }
